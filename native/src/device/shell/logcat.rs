@@ -21,11 +21,40 @@ fn build_cmd(filter: &str, extra: &str) -> String {
 }
 
 pub fn shell_cmd(device: &mut ADBServerDevice, cmd: &str) -> Result<String, String> {
-    let mut out = Vec::new();
-    device
-        .shell_command(&cmd, Some(&mut out), None)
+    let mut out = BoundedOutput::default();
+    let mut errors = BoundedOutput::default();
+    let status = device
+        .shell_command(&cmd, Some(&mut out), Some(&mut errors))
         .map_err(|e| format!("shell: {e}"))?;
-    Ok(String::from_utf8_lossy(&out).to_string())
+    out.bytes.extend_from_slice(&errors.bytes);
+    if status.is_some_and(|code| code != 0) {
+        return Err(format!(
+            "Device command exited with status {}: {}",
+            status.unwrap_or(1),
+            String::from_utf8_lossy(&out.bytes).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&out.bytes).to_string())
+}
+
+#[derive(Default)]
+struct BoundedOutput {
+    bytes: Vec<u8>,
+}
+
+impl std::io::Write for BoundedOutput {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        if self.bytes.len().saturating_add(bytes.len()) > 1024 * 1024 {
+            return Err(std::io::Error::other(
+                "Shell output exceeded 1 MiB. Use a finite command or export device output to a file.",
+            ));
+        }
+        self.bytes.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 pub fn collect_logs(device: &mut ADBServerDevice, filter: &str) -> Vec<LogEntry> {
@@ -119,6 +148,15 @@ pub fn parse_logcat_line(line: &str) -> Option<LogEntry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shell_output_cannot_allocate_without_bound() {
+        use std::io::Write;
+        let mut output = BoundedOutput::default();
+        output.write_all(b"hello").unwrap();
+        assert!(output.write_all(&vec![0; 1024 * 1024]).is_err());
+        assert_eq!(output.bytes, b"hello");
+    }
 
     #[test]
     fn test_parse_logcat_line_standard() {

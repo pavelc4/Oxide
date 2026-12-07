@@ -111,5 +111,10 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   dark/light UI renders were generated and inspected in `/tmp/opencode/oxide-ui`.
   No hardware writes or wireless changes were executed. CPU is labelled as a
   cumulative counter share to match what the reused backend actually computes.
+- File/shell boundary preparation: **92 native unit tests passed**. Device
+  paths are quoted, root/parent mutations are rejected, transfer errors are
+  propagated, empty directories are detected with stat, and pulls refuse to
+  overwrite existing files. Shell output is bounded and nonzero exit codes
+  become errors instead of false success messages.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.
