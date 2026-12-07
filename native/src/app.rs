@@ -11,6 +11,9 @@ pub struct OxideApp {
     view: View,
     jobs: Jobs,
     next_discovery: Instant,
+    next_info: Instant,
+    next_performance: Instant,
+    active_serial: Option<String>,
 }
 
 impl OxideApp {
@@ -22,6 +25,9 @@ impl OxideApp {
             view: View::default(),
             jobs: Jobs::new(move || wake.request_repaint())?,
             next_discovery: Instant::now(),
+            next_info: Instant::now(),
+            next_performance: Instant::now(),
+            active_serial: None,
         })
     }
 
@@ -47,13 +53,25 @@ impl eframe::App for OxideApp {
             self.dispatch(Command::Devices);
             self.next_discovery = now + Duration::from_secs(3);
         }
+        if self.active_serial != self.state.selected {
+            self.active_serial.clone_from(&self.state.selected);
+            self.next_info = now;
+            self.next_performance = now;
+        }
+        if self.state.selected.is_some() && self.view.page == ui::Page::Devices {
+            if now >= self.next_info {
+                self.dispatch(Command::Info);
+                self.next_info = now + Duration::from_secs(10);
+            }
+            if now >= self.next_performance {
+                self.dispatch(Command::Performance);
+                self.next_performance = now + Duration::from_millis(1500);
+            }
+        }
         ui::theme::Palette::new(self.view.light).apply(root.ctx(), self.view.light);
         for command in self.view.show(root, &mut self.state) {
             self.dispatch(command);
         }
-        root.ctx().request_repaint_after(
-            self.next_discovery
-                .saturating_duration_since(Instant::now()),
-        );
+        root.ctx().request_repaint_after(Duration::from_millis(500));
     }
 }

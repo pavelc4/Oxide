@@ -52,18 +52,18 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 
 ### Native runtime and application shell
 
-- [ ] Add the native window, shutdown handling, and embedded application icon.
+- [x] Add the native window, shutdown handling, and embedded application icon.
 - [ ] Add typed background commands/results, bounded work, stale-result
       rejection, and polling that does not duplicate work per frame.
 - [ ] Port theme colors, typography, corner styles, and shared controls.
 - [x] Keep the navigation destinations from `Sidebar.svelte` and persist page
       state across navigation.
-- [ ] Display the original device SVG through a native image loader.
+- [x] Display the original device SVG through a native image loader.
 - [ ] Cover navigation and loading/empty/error states with headless UI tests.
 
 ### Screens (one logical screen/workflow per commit)
 
-- [ ] Devices: discovery, selection, information, performance, wireless ADB.
+- [x] Devices: discovery, selection, information, performance, wireless ADB.
 - [ ] Apps: filters/search, details, install/export, single/batch actions.
 - [ ] Files: navigation, selection/details, transfer, create/rename/delete.
 - [ ] Process: refresh/filter, details, and supported process actions.
@@ -105,5 +105,11 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   navigation destinations in dark/light themes and computed AA text contrast.
   Original Roboto/JetBrains font families and outlined Material icons are
   embedded with licenses. Unported screens are explicitly marked pending.
+- Device overview: **87 unit tests passed**. The native window launched and
+  exited through eframe's screenshot mode. Its post-swap capture was blank on
+  this compositor, so a separate headless GPU capture example was added;
+  dark/light UI renders were generated and inspected in `/tmp/opencode/oxide-ui`.
+  No hardware writes or wireless changes were executed. CPU is labelled as a
+  cumulative counter share to match what the reused backend actually computes.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.

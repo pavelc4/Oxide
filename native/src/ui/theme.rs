@@ -71,6 +71,7 @@ impl Palette {
         style.visuals.panel_fill = self.background;
         style.visuals.window_fill = self.panel;
         style.visuals.extreme_bg_color = self.panel;
+        style.visuals.text_edit_bg_color = Some(self.elevated);
         style.visuals.faint_bg_color = self.elevated;
         style.visuals.selection.bg_fill = self.primary;
         style.visuals.selection.stroke = Stroke::new(1.0, self.on_primary);
@@ -86,6 +87,7 @@ impl Palette {
         }
         style.visuals.widgets.inactive.bg_fill = self.elevated;
         style.visuals.widgets.inactive.weak_bg_fill = self.elevated;
+        style.visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, self.outline);
         style.visuals.widgets.hovered.bg_fill = self.elevated;
         style.visuals.widgets.hovered.bg_stroke = Stroke::new(1.5, self.primary);
         style.visuals.widgets.active.bg_stroke = Stroke::new(2.0, self.primary);

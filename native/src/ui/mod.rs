@@ -64,6 +64,7 @@ impl Page {
 pub struct View {
     pub page: Page,
     pub light: bool,
+    pub devices: pages::devices::DevicesView,
 }
 
 impl View {
@@ -136,10 +137,7 @@ impl View {
             egui::ScrollArea::vertical().id_salt(("page", self.page.title())).show(ui, |ui| {
                 match self.page {
                     Page::Devices => {
-                        components::card(ui, p, |ui| {
-                            ui.heading("Device overview migration");
-                            ui.label("The native shell is running. Device overview is the next porting step.");
-                        });
+                        self.devices.show(ui, state, p, &mut self.page, &mut commands);
                     }
                     Page::Settings => {
                         components::card(ui, p, |ui| { ui.heading("Appearance"); ui.checkbox(&mut self.light, "Light theme"); });
