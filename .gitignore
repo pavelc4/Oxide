@@ -3,6 +3,7 @@ node_modules
 /build
 /.svelte-kit
 /package
+/native/target/
 .env
 .env.*
 !.env.example

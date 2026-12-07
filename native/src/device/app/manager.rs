@@ -34,13 +34,20 @@ pub fn list_packages(device: &mut ADBServerDevice, filter: Option<&str>) -> Vec<
     parse_pm_output(&text)
 }
 
-pub fn get_package_info(device: &mut ADBServerDevice, package: &str) -> Result<PackageInfo, String> {
+pub fn get_package_info(
+    device: &mut ADBServerDevice,
+    package: &str,
+) -> Result<PackageInfo, String> {
     let mut path_out = Vec::new();
     let _ = device.shell_command(&format!("pm path {package}"), Some(&mut path_out), None);
     let path_str = String::from_utf8_lossy(&path_out);
 
     let mut dumpsys_out = Vec::new();
-    let _ = device.shell_command(&format!("dumpsys package {package}"), Some(&mut dumpsys_out), None);
+    let _ = device.shell_command(
+        &format!("dumpsys package {package}"),
+        Some(&mut dumpsys_out),
+        None,
+    );
     let dumpsys_str = String::from_utf8_lossy(&dumpsys_out);
 
     Ok(parse_dumpsys_package(package, &path_str, &dumpsys_str))
@@ -51,18 +58,20 @@ pub fn start_package_app(device: &mut ADBServerDevice, package: &str) -> Result<
 
     // 1. Try resolving main launcher component via cmd package
     let cmd_resolve = format!("cmd package resolve-activity --brief {package}");
-    if device.shell_command(&cmd_resolve, Some(&mut out), None).is_ok() {
+    if device
+        .shell_command(&cmd_resolve, Some(&mut out), None)
+        .is_ok()
+    {
         let text = String::from_utf8_lossy(&out);
-        let activity = text
-            .lines()
-            .last()
-            .map(|l| l.trim())
-            .unwrap_or("");
+        let activity = text.lines().last().map(|l| l.trim()).unwrap_or("");
 
         if activity.contains('/') && !activity.contains("No activity found") {
             let mut am_out = Vec::new();
             let am_cmd = format!("am start -n {activity}");
-            if device.shell_command(&am_cmd, Some(&mut am_out), None).is_ok() {
+            if device
+                .shell_command(&am_cmd, Some(&mut am_out), None)
+                .is_ok()
+            {
                 let am_text = String::from_utf8_lossy(&am_out);
                 if !am_text.contains("Error:") {
                     return Ok(());
@@ -78,7 +87,9 @@ pub fn start_package_app(device: &mut ADBServerDevice, package: &str) -> Result<
     let monkey_text = String::from_utf8_lossy(&out);
 
     if monkey_text.contains("No activities found") {
-        return Err(format!("No launchable main activity screen found for package '{package}'"));
+        return Err(format!(
+            "No launchable main activity screen found for package '{package}'"
+        ));
     }
 
     Ok(())
@@ -86,21 +97,28 @@ pub fn start_package_app(device: &mut ADBServerDevice, package: &str) -> Result<
 
 pub fn force_stop_package(device: &mut ADBServerDevice, package: &str) -> Result<(), String> {
     let mut out = Vec::new();
-    device.shell_command(&format!("am force-stop {package}"), Some(&mut out), None)
+    device
+        .shell_command(&format!("am force-stop {package}"), Some(&mut out), None)
         .map_err(|e| format!("force_stop: {e}"))?;
     Ok(())
 }
 
 pub fn enable_package(device: &mut ADBServerDevice, package: &str) -> Result<(), String> {
     let mut out = Vec::new();
-    device.shell_command(&format!("pm enable {package}"), Some(&mut out), None)
+    device
+        .shell_command(&format!("pm enable {package}"), Some(&mut out), None)
         .map_err(|e| format!("enable: {e}"))?;
     Ok(())
 }
 
 pub fn disable_package(device: &mut ADBServerDevice, package: &str) -> Result<(), String> {
     let mut out = Vec::new();
-    device.shell_command(&format!("pm disable-user --user 0 {package}"), Some(&mut out), None)
+    device
+        .shell_command(
+            &format!("pm disable-user --user 0 {package}"),
+            Some(&mut out),
+            None,
+        )
         .map_err(|e| format!("disable: {e}"))?;
     Ok(())
 }
@@ -152,7 +170,11 @@ pub fn resolve_local_apk_path(apk_path: &str) -> std::path::PathBuf {
     direct
 }
 
-pub fn install_apk(device: &mut ADBServerDevice, apk_path: &str, user: Option<&str>) -> Result<(), String> {
+pub fn install_apk(
+    device: &mut ADBServerDevice,
+    apk_path: &str,
+    user: Option<&str>,
+) -> Result<(), String> {
     let resolved_path = resolve_local_apk_path(apk_path);
     if !resolved_path.exists() {
         return Err(format!("APK file not found at local path '{apk_path}'"));
@@ -191,14 +213,28 @@ pub fn install_apk(device: &mut ADBServerDevice, apk_path: &str, user: Option<&s
     let mut seen_names = std::collections::HashSet::new();
 
     for file in apk_files {
-        let name = std::path::Path::new(&file).file_name().unwrap_or_default().to_string_lossy().to_string();
+        let name = std::path::Path::new(&file)
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
         if name == "base.apk" || name.ends_with(".apk") {
             let meta_size = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
             let key = format!("{name}_{meta_size}");
             if seen_names.contains(&key) {
                 continue;
             }
-            if (name.contains(&resolved_path.file_stem().unwrap_or_default().to_string_lossy().to_string()) || name == "base.apk") && seen_names.iter().any(|k: &String| k.starts_with("base.apk_")) {
+            if (name.contains(
+                &resolved_path
+                    .file_stem()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string(),
+            ) || name == "base.apk")
+                && seen_names
+                    .iter()
+                    .any(|k: &String| k.starts_with("base.apk_"))
+            {
                 continue;
             }
             seen_names.insert(key);
@@ -209,7 +245,10 @@ pub fn install_apk(device: &mut ADBServerDevice, apk_path: &str, user: Option<&s
     if unique_apk_files.len() > 1 {
         let mut remote_paths = Vec::new();
         for local_file in &unique_apk_files {
-            let file_name = std::path::Path::new(local_file).file_name().unwrap_or_default().to_string_lossy();
+            let file_name = std::path::Path::new(local_file)
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy();
             let remote_tmp = format!("/data/local/tmp/{file_name}");
             if let Ok(mut file) = std::fs::File::open(local_file) {
                 let _ = crate::device::file::explorer::push_file(device, &mut file, &remote_tmp);
@@ -223,7 +262,9 @@ pub fn install_apk(device: &mut ADBServerDevice, apk_path: &str, user: Option<&s
 
         let remote_args = remote_paths.join(" ");
         let mut out = Vec::new();
-        let cmd = format!("cmd package install -r -g {remote_args} 2>/dev/null || pm install -r -g {remote_args}");
+        let cmd = format!(
+            "cmd package install -r -g {remote_args} 2>/dev/null || pm install -r -g {remote_args}"
+        );
         let _ = device.shell_command(&cmd, Some(&mut out), None);
 
         let _ = device.shell_command(&format!("rm -f {remote_args}"), None, None);
@@ -246,14 +287,21 @@ pub fn install_apk(device: &mut ADBServerDevice, apk_path: &str, user: Option<&s
     }
 }
 
-pub fn uninstall_package(device: &mut ADBServerDevice, package: &str, user: Option<&str>) -> Result<(), String> {
-    device.uninstall(package, user).map_err(|e| format!("uninstall: {e}"))
+pub fn uninstall_package(
+    device: &mut ADBServerDevice,
+    package: &str,
+    user: Option<&str>,
+) -> Result<(), String> {
+    device
+        .uninstall(package, user)
+        .map_err(|e| format!("uninstall: {e}"))
 }
 
 pub fn clear_package(device: &mut ADBServerDevice, package: &str) -> Result<(), String> {
     let mut out = Vec::new();
     let cmd = format!("pm clear {package}");
-    device.shell_command(&cmd, Some(&mut out), None)
+    device
+        .shell_command(&cmd, Some(&mut out), None)
         .map_err(|e| format!("clear: {e}"))?;
     let text = String::from_utf8_lossy(&out);
     if text.contains("Success") {
@@ -263,7 +311,11 @@ pub fn clear_package(device: &mut ADBServerDevice, package: &str) -> Result<(), 
     }
 }
 
-pub fn pull_package_apk(device: &mut ADBServerDevice, package: &str, destination: &str) -> Result<String, String> {
+pub fn pull_package_apk(
+    device: &mut ADBServerDevice,
+    package: &str,
+    destination: &str,
+) -> Result<String, String> {
     let mut out = Vec::new();
     let _ = device.shell_command(&format!("pm path {package}"), Some(&mut out), None);
     let text = String::from_utf8_lossy(&out);
@@ -281,7 +333,11 @@ pub fn pull_package_apk(device: &mut ADBServerDevice, package: &str, destination
     }
 
     let target_dir = if destination.ends_with(".apk") {
-        std::path::Path::new(destination).parent().unwrap_or(std::path::Path::new(destination)).to_string_lossy().to_string()
+        std::path::Path::new(destination)
+            .parent()
+            .unwrap_or(std::path::Path::new(destination))
+            .to_string_lossy()
+            .to_string()
     } else {
         destination.trim_end_matches('/').to_string()
     };
@@ -302,7 +358,8 @@ pub fn pull_package_apk(device: &mut ADBServerDevice, package: &str, destination
 }
 
 pub fn parse_pm_output(output: &str) -> Vec<String> {
-    output.lines()
+    output
+        .lines()
         .map(|l| l.trim())
         .filter(|l| l.starts_with("package:"))
         .map(|l| l.strip_prefix("package:").unwrap_or(l).to_string())
@@ -326,20 +383,41 @@ pub fn parse_dumpsys_package(package: &str, path_out: &str, dumpsys_out: &str) -
     for line in dumpsys_out.lines() {
         let trimmed = line.trim();
         if trimmed.starts_with("versionName=") {
-            version_name = Some(trimmed.strip_prefix("versionName=").unwrap_or("").to_string());
+            version_name = Some(
+                trimmed
+                    .strip_prefix("versionName=")
+                    .unwrap_or("")
+                    .to_string(),
+            );
         } else if trimmed.starts_with("versionCode=") {
-            if let Some(val) = trimmed.strip_prefix("versionCode=").map(|s| s.split_whitespace().next().unwrap_or(s)) {
+            if let Some(val) = trimmed
+                .strip_prefix("versionCode=")
+                .map(|s| s.split_whitespace().next().unwrap_or(s))
+            {
                 version_code = val.parse::<u64>().ok();
             }
         } else if trimmed.starts_with("firstInstallTime=") {
-            first_install_time = Some(trimmed.strip_prefix("firstInstallTime=").unwrap_or("").to_string());
+            first_install_time = Some(
+                trimmed
+                    .strip_prefix("firstInstallTime=")
+                    .unwrap_or("")
+                    .to_string(),
+            );
         } else if trimmed.starts_with("lastUpdateTime=") {
-            last_update_time = Some(trimmed.strip_prefix("lastUpdateTime=").unwrap_or("").to_string());
+            last_update_time = Some(
+                trimmed
+                    .strip_prefix("lastUpdateTime=")
+                    .unwrap_or("")
+                    .to_string(),
+            );
         } else if trimmed.starts_with("dataDir=") {
             data_dir = Some(trimmed.strip_prefix("dataDir=").unwrap_or("").to_string());
         } else if trimmed.starts_with("pkgFlags=[") || trimmed.starts_with("flags=[") {
             if let Some(content) = trimmed.split('[').nth(1).and_then(|s| s.split(']').next()) {
-                flags = content.split_whitespace().map(|s| s.trim_matches(',').to_string()).collect();
+                flags = content
+                    .split_whitespace()
+                    .map(|s| s.trim_matches(',').to_string())
+                    .collect();
             }
         } else if trimmed.contains("DISABLED_USER") || trimmed.contains("DISABLED") {
             is_enabled = false;
@@ -352,7 +430,11 @@ pub fn parse_dumpsys_package(package: &str, path_out: &str, dumpsys_out: &str) -
         || apk_path.as_deref().unwrap_or("").starts_with("/apex");
 
     let name_part = package.split('.').last().unwrap_or(package);
-    let label = Some(format!("{}{}", &name_part[..1].to_uppercase(), &name_part[1..]));
+    let label = Some(format!(
+        "{}{}",
+        &name_part[..1].to_uppercase(),
+        &name_part[1..]
+    ));
 
     PackageInfo {
         package_name: package.to_string(),
@@ -376,7 +458,8 @@ mod tests {
 
     #[test]
     fn test_parse_pm_output() {
-        let output = "package:com.example.app\npackage:com.android.chrome\npackage:com.google.gms\n";
+        let output =
+            "package:com.example.app\npackage:com.android.chrome\npackage:com.google.gms\n";
         let pkgs = parse_pm_output(output);
         assert_eq!(pkgs.len(), 3);
         assert_eq!(pkgs[0], "com.example.app");
@@ -414,7 +497,10 @@ Packages:
         assert_eq!(info.package_name, "com.whatsapp");
         assert_eq!(info.version_name.unwrap(), "2.24.15.78");
         assert_eq!(info.version_code.unwrap(), 241578);
-        assert_eq!(info.apk_path.unwrap(), "/data/app/~~hash/com.whatsapp-1/base.apk");
+        assert_eq!(
+            info.apk_path.unwrap(),
+            "/data/app/~~hash/com.whatsapp-1/base.apk"
+        );
         assert_eq!(info.data_dir.unwrap(), "/data/user/0/com.whatsapp");
         assert!(!info.is_system_app);
         assert!(info.is_enabled);
@@ -422,14 +508,15 @@ Packages:
 
     #[test]
     fn test_resolve_local_apk_path_nonexistent() {
-        let path = resolve_local_apk_path("non_existent_app_12345.apk");
-        assert_eq!(path.to_string_lossy(), "non_existent_app_12345.apk");
+        let dir = tempfile::tempdir().unwrap();
+        let missing = dir.path().join("missing.apk");
+        assert_eq!(resolve_local_apk_path(missing.to_str().unwrap()), missing);
     }
 
     #[test]
     fn test_split_apk_deduplication() {
-        let temp_dir = std::env::temp_dir().join("oxide_test_splits");
-        let _ = std::fs::create_dir_all(&temp_dir);
+        let temp = tempfile::tempdir().unwrap();
+        let temp_dir = temp.path();
 
         let base_file = temp_dir.join("base.apk");
         let split_file = temp_dir.join("split_config.arm64_v8a.apk");
@@ -449,14 +536,22 @@ Packages:
         let mut seen_names = std::collections::HashSet::new();
 
         for file in files {
-            let name = std::path::Path::new(&file).file_name().unwrap_or_default().to_string_lossy().to_string();
+            let name = std::path::Path::new(&file)
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_string();
             if name == "base.apk" || name.ends_with(".apk") {
                 let meta_size = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
                 let key = format!("{name}_{meta_size}");
                 if seen_names.contains(&key) {
                     continue;
                 }
-                if (name.contains("com.example.app") || name == "base.apk") && seen_names.iter().any(|k: &String| k.starts_with("base.apk_")) {
+                if (name.contains("com.example.app") || name == "base.apk")
+                    && seen_names
+                        .iter()
+                        .any(|k: &String| k.starts_with("base.apk_"))
+                {
                     continue;
                 }
                 seen_names.insert(key);
@@ -464,7 +559,6 @@ Packages:
             }
         }
 
-        let _ = std::fs::remove_dir_all(&temp_dir);
         assert_eq!(unique_apk_files.len(), 2);
     }
 }

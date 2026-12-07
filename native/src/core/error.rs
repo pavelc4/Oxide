@@ -40,7 +40,11 @@ impl OxideError {
         Self::Detailed(operation, String::new(), msg.into())
     }
 
-    pub fn with_detail(operation: &'static str, detail: impl Into<String>, msg: impl Into<String>) -> Self {
+    pub fn with_detail(
+        operation: &'static str,
+        detail: impl Into<String>,
+        msg: impl Into<String>,
+    ) -> Self {
         Self::Detailed(operation, detail.into(), msg.into())
     }
 }
@@ -64,7 +68,10 @@ mod tests {
     #[test]
     fn test_config_error() {
         let err = OxideError::Config("file not found".into());
-        assert_eq!(err.to_string(), "config: failed to load config (file not found)");
+        assert_eq!(
+            err.to_string(),
+            "config: failed to load config (file not found)"
+        );
     }
 
     #[test]

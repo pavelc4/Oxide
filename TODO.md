@@ -45,8 +45,8 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 ### Baseline and reusable backend
 
 - [x] Run the existing Rust unit suite with isolated data/temp directories.
-- [ ] Create the native package and preserve existing backend unit coverage.
-- [ ] Make native tests independent of a running GUI, ADB server, USB device,
+- [x] Create the native package and preserve existing backend unit coverage.
+- [x] Make native tests independent of a running GUI, ADB server, USB device,
       and the user's configuration.
 - [ ] Preserve every tracked asset; compare the asset list/content at cutover.
 
@@ -91,5 +91,11 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   with fresh `XDG_DATA_HOME` and `TMPDIR`: **68 passed, 0 failed, 0 ignored**.
   Existing warnings remain. The device-list smoke test started the local ADB
   daemon through `adb_client`; native unit tests must avoid that side effect.
+- Backend extraction: shared modules now live in `native/src/`; the old Tauri
+  entrypoint references those same sources rather than maintaining a duplicate.
+  Both `cargo test --manifest-path native/Cargo.toml --lib` and
+  `cargo test --manifest-path src-tauri/Cargo.toml --lib` passed **70 tests**.
+  Config/filesystem tests use isolated fixtures; setup/device-list unit tests
+  no longer contact the live ADB service.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.

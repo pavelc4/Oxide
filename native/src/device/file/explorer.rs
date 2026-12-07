@@ -20,8 +20,14 @@ pub fn list_files(device: &mut ADBServerDevice, path: &str) -> Vec<FileEntry> {
     }
 }
 
-pub fn pull_file(device: &mut ADBServerDevice, remote: &str, local: &mut dyn std::io::Write) -> Result<(), String> {
-    device.pull(&remote, local).map_err(|e| format!("pull: {e}"))
+pub fn pull_file(
+    device: &mut ADBServerDevice,
+    remote: &str,
+    local: &mut dyn std::io::Write,
+) -> Result<(), String> {
+    device
+        .pull(&remote, local)
+        .map_err(|e| format!("pull: {e}"))
 }
 
 pub fn pull_item(device: &mut ADBServerDevice, remote: &str, local: &str) -> Result<(), String> {
@@ -46,14 +52,19 @@ pub fn pull_item(device: &mut ADBServerDevice, remote: &str, local: &str) -> Res
             if let Some(p) = child_local.parent() {
                 let _ = std::fs::create_dir_all(p);
             }
-            let mut file = std::fs::File::create(&*child_local_str).map_err(|e| format!("create {child_local_str}: {e}"))?;
+            let mut file = std::fs::File::create(&*child_local_str)
+                .map_err(|e| format!("create {child_local_str}: {e}"))?;
             let _ = pull_file(device, &child_remote, &mut file);
         }
     }
     Ok(())
 }
 
-pub fn push_file(device: &mut ADBServerDevice, data: &mut dyn Read, remote: &str) -> Result<(), String> {
+pub fn push_file(
+    device: &mut ADBServerDevice,
+    data: &mut dyn Read,
+    remote: &str,
+) -> Result<(), String> {
     device.push(data, remote).map_err(|e| format!("push: {e}"))
 }
 
@@ -68,13 +79,17 @@ pub fn push_item(device: &mut ADBServerDevice, local: &str, remote: &str) -> Res
         let entries = std::fs::read_dir(path).map_err(|e| format!("read_dir {local}: {e}"))?;
         for entry in entries.flatten() {
             let child_local = entry.path();
-            let file_name = child_local.file_name().unwrap_or_default().to_string_lossy();
+            let file_name = child_local
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy();
             let child_remote = format!("{}/{}", remote.trim_end_matches('/'), file_name);
 
             if child_local.is_dir() {
                 push_item(device, &child_local.to_string_lossy(), &child_remote)?;
             } else {
-                let mut file = std::fs::File::open(&child_local).map_err(|e| format!("open {}: {e}", child_local.display()))?;
+                let mut file = std::fs::File::open(&child_local)
+                    .map_err(|e| format!("open {}: {e}", child_local.display()))?;
                 let _ = push_file(device, &mut file, &child_remote);
             }
         }
@@ -87,21 +102,24 @@ pub fn push_item(device: &mut ADBServerDevice, local: &str, remote: &str) -> Res
 
 pub fn delete_file(device: &mut ADBServerDevice, path: &str) -> Result<(), String> {
     let mut out = Vec::new();
-    device.shell_command(&format!("rm -rf {path}"), Some(&mut out), None)
+    device
+        .shell_command(&format!("rm -rf {path}"), Some(&mut out), None)
         .map_err(|e| format!("rm: {e}"))?;
     Ok(())
 }
 
 pub fn create_dir(device: &mut ADBServerDevice, path: &str) -> Result<(), String> {
     let mut out = Vec::new();
-    device.shell_command(&format!("mkdir -p {path}"), Some(&mut out), None)
+    device
+        .shell_command(&format!("mkdir -p {path}"), Some(&mut out), None)
         .map_err(|e| format!("mkdir: {e}"))?;
     Ok(())
 }
 
 pub fn rename(device: &mut ADBServerDevice, src: &str, dst: &str) -> Result<(), String> {
     let mut out = Vec::new();
-    device.shell_command(&format!("mv {src} {dst}"), Some(&mut out), None)
+    device
+        .shell_command(&format!("mv {src} {dst}"), Some(&mut out), None)
         .map_err(|e| format!("mv: {e}"))?;
     Ok(())
 }
@@ -165,4 +183,3 @@ mod tests {
         assert!(entry.is_dir);
     }
 }
-

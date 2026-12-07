@@ -58,7 +58,10 @@ struct LineWriter<F: FnMut(String)> {
 
 impl<F: FnMut(String)> LineWriter<F> {
     fn new(callback: F) -> Self {
-        Self { buffer: Vec::new(), callback }
+        Self {
+            buffer: Vec::new(),
+            callback,
+        }
     }
 }
 
@@ -131,7 +134,8 @@ mod tests {
 
     #[test]
     fn test_parse_logcat_line_info() {
-        let line = "07-18 14:30:01.456  9012  9012 I SystemServer: Entering the Android System Server";
+        let line =
+            "07-18 14:30:01.456  9012  9012 I SystemServer: Entering the Android System Server";
         let entry = parse_logcat_line(line).unwrap();
         assert_eq!(entry.priority, "I");
         assert_eq!(entry.tag, "SystemServer");

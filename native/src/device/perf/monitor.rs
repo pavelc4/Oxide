@@ -29,7 +29,11 @@ fn shell_read(device: &mut ADBServerDevice, cmd: &str) -> Option<String> {
     let mut out = Vec::new();
     device.shell_command(&cmd, Some(&mut out), None).ok()?;
     let text = String::from_utf8_lossy(&out).to_string();
-    if text.trim().is_empty() { None } else { Some(text) }
+    if text.trim().is_empty() {
+        None
+    } else {
+        Some(text)
+    }
 }
 
 pub fn get_cpu(device: &mut ADBServerDevice) -> CpuInfo {
@@ -59,7 +63,11 @@ pub fn parse_cpu_output(output: &str) -> CpuInfo {
     let line = output.lines().next().unwrap_or("");
     let parts: Vec<&str> = line.split_whitespace().collect();
     if parts.len() < 5 {
-        return CpuInfo { user: 0.0, system: 0.0, idle: 0.0 };
+        return CpuInfo {
+            user: 0.0,
+            system: 0.0,
+            idle: 0.0,
+        };
     }
 
     let user = parts[1].parse::<f64>().unwrap_or(0.0);
@@ -69,7 +77,11 @@ pub fn parse_cpu_output(output: &str) -> CpuInfo {
     let total = user + nice + system + idle;
 
     if total == 0.0 {
-        return CpuInfo { user: 0.0, system: 0.0, idle: 0.0 };
+        return CpuInfo {
+            user: 0.0,
+            system: 0.0,
+            idle: 0.0,
+        };
     }
 
     CpuInfo {
@@ -88,7 +100,13 @@ pub fn parse_ram_output(output: &str) -> RamInfo {
     for line in output.lines() {
         let line = line.trim();
         if let Some((key, val)) = line.split_once(':') {
-            let val = val.trim().split_whitespace().next().and_then(|s| s.parse::<u64>().ok()).unwrap_or(0) * 1024;
+            let val = val
+                .trim()
+                .split_whitespace()
+                .next()
+                .and_then(|s| s.parse::<u64>().ok())
+                .unwrap_or(0)
+                * 1024;
             match key {
                 "MemFree" => free = val,
                 "Buffers" => buffers = val,
@@ -112,7 +130,11 @@ pub struct ProcessItem {
 }
 
 pub fn list_processes(device: &mut ADBServerDevice) -> Vec<ProcessItem> {
-    let text = shell_read(device, "ps -A -o USER,PID,%CPU,VSZ,NAME 2>/dev/null || ps -A 2>/dev/null || ps").unwrap_or_default();
+    let text = shell_read(
+        device,
+        "ps -A -o USER,PID,%CPU,VSZ,NAME 2>/dev/null || ps -A 2>/dev/null || ps",
+    )
+    .unwrap_or_default();
     parse_ps_output(&text)
 }
 
@@ -146,10 +168,22 @@ fn parse_ps_line(line: &str) -> Option<ProcessItem> {
     let user = parts[0].to_string();
     let pid = parts[1].parse::<u32>().ok()?;
     let name = parts.last()?.to_string();
-    let cpu = parts.iter().find_map(|p| p.trim_end_matches('%').parse::<f32>().ok()).unwrap_or(0.0);
-    let mem = parts.get(3).map(|s| format!("{} KB", s)).unwrap_or_else(|| "—".into());
+    let cpu = parts
+        .iter()
+        .find_map(|p| p.trim_end_matches('%').parse::<f32>().ok())
+        .unwrap_or(0.0);
+    let mem = parts
+        .get(3)
+        .map(|s| format!("{} KB", s))
+        .unwrap_or_else(|| "—".into());
 
-    Some(ProcessItem { pid, user, name, cpu, mem })
+    Some(ProcessItem {
+        pid,
+        user,
+        name,
+        cpu,
+        mem,
+    })
 }
 
 #[cfg(test)]

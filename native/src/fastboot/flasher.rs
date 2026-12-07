@@ -11,7 +11,9 @@ pub struct FastbootDevice {
 }
 
 pub async fn list_devices() -> Vec<FastbootDevice> {
-    let Ok(infos) = nusb::devices().await else { return vec![] };
+    let Ok(infos) = nusb::devices().await else {
+        return vec![];
+    };
     let mut out = Vec::new();
     for info in infos {
         let fb = NusbFastBoot::from_info(&info).await;
@@ -30,7 +32,9 @@ pub async fn list_devices() -> Vec<FastbootDevice> {
 }
 
 async fn open(serial: &str) -> Result<NusbFastBoot, String> {
-    let infos = nusb::devices().await.map_err(|e| format!("list fastboot devices: {e}"))?;
+    let infos = nusb::devices()
+        .await
+        .map_err(|e| format!("list fastboot devices: {e}"))?;
     for info in infos {
         if let Ok(mut fb) = NusbFastBoot::from_info(&info).await {
             if let Ok(s) = fb.get_var("serialno").await {
@@ -45,26 +49,43 @@ async fn open(serial: &str) -> Result<NusbFastBoot, String> {
 
 pub async fn get_var(serial: &str, var: &str) -> Result<String, String> {
     let mut fb = open(serial).await?;
-    fb.get_var(var).await.map_err(|e| format!("getvar {var}: {e}"))
+    fb.get_var(var)
+        .await
+        .map_err(|e| format!("getvar {var}: {e}"))
 }
 
 pub async fn get_all_vars(serial: &str) -> Result<HashMap<String, String>, String> {
     let mut fb = open(serial).await?;
-    fb.get_all_vars().await.map_err(|e| format!("getvar all: {e}"))
+    fb.get_all_vars()
+        .await
+        .map_err(|e| format!("getvar all: {e}"))
 }
 
 pub async fn flash(serial: &str, partition: &str, data: &[u8]) -> Result<(), String> {
     let mut fb = open(serial).await?;
     let size = data.len() as u32;
-    let mut sender = fb.download(size).await.map_err(|e| format!("download: {e}"))?;
-    sender.extend_from_slice(data).await.map_err(|e| format!("send data: {e}"))?;
-    sender.finish().await.map_err(|e| format!("finish data: {e}"))?;
-    fb.flash(partition).await.map_err(|e| format!("flash {partition}: {e}"))
+    let mut sender = fb
+        .download(size)
+        .await
+        .map_err(|e| format!("download: {e}"))?;
+    sender
+        .extend_from_slice(data)
+        .await
+        .map_err(|e| format!("send data: {e}"))?;
+    sender
+        .finish()
+        .await
+        .map_err(|e| format!("finish data: {e}"))?;
+    fb.flash(partition)
+        .await
+        .map_err(|e| format!("flash {partition}: {e}"))
 }
 
 pub async fn erase(serial: &str, partition: &str) -> Result<(), String> {
     let mut fb = open(serial).await?;
-    fb.erase(partition).await.map_err(|e| format!("erase {partition}: {e}"))
+    fb.erase(partition)
+        .await
+        .map_err(|e| format!("erase {partition}: {e}"))
 }
 
 pub async fn reboot(serial: &str) -> Result<(), String> {
@@ -74,7 +95,9 @@ pub async fn reboot(serial: &str) -> Result<(), String> {
 
 pub async fn reboot_bootloader(serial: &str) -> Result<(), String> {
     let mut fb = open(serial).await?;
-    fb.reboot_to("bootloader").await.map_err(|e| format!("reboot-bootloader: {e}"))
+    fb.reboot_to("bootloader")
+        .await
+        .map_err(|e| format!("reboot-bootloader: {e}"))
 }
 
 #[cfg(test)]

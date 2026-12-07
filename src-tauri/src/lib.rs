@@ -1,7 +1,12 @@
+#[path = "../../native/src/audit/mod.rs"]
 mod audit;
+#[path = "../../native/src/core/mod.rs"]
 mod core;
+#[path = "../../native/src/device/mod.rs"]
 mod device;
+#[path = "../../native/src/fastboot/mod.rs"]
 mod fastboot;
+#[path = "../../native/src/setup/mod.rs"]
 mod setup;
 
 #[tauri::command]

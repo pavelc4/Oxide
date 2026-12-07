@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use adb_client::ADBDeviceExt;
 use adb_client::server_device::ADBServerDevice;
 
-use crate::device::types::{BatteryInfo, StorageInfo, DeviceInfo, DeviceMode, DeviceState};
+use crate::device::types::{BatteryInfo, DeviceInfo, DeviceMode, DeviceState, StorageInfo};
 
 pub fn get_info(device: &mut ADBServerDevice) -> DeviceInfo {
     let props = get_props(device);
@@ -31,7 +31,10 @@ pub fn get_info(device: &mut ADBServerDevice) -> DeviceInfo {
 
 fn get_props(device: &mut ADBServerDevice) -> HashMap<String, String> {
     let mut out = Vec::new();
-    if device.shell_command(&"getprop", Some(&mut out), None).is_err() {
+    if device
+        .shell_command(&"getprop", Some(&mut out), None)
+        .is_err()
+    {
         return HashMap::new();
     }
     let text = String::from_utf8_lossy(&out);
@@ -40,30 +43,43 @@ fn get_props(device: &mut ADBServerDevice) -> HashMap<String, String> {
 
 fn fetch_battery(device: &mut ADBServerDevice) -> Option<BatteryInfo> {
     let mut out = Vec::new();
-    device.shell_command(&"dumpsys battery", Some(&mut out), None).ok()?;
+    device
+        .shell_command(&"dumpsys battery", Some(&mut out), None)
+        .ok()?;
     let text = String::from_utf8_lossy(&out);
     Some(parse_battery_output(&text))
 }
 
 fn fetch_storage(device: &mut ADBServerDevice) -> Option<StorageInfo> {
     let mut out = Vec::new();
-    device.shell_command(&"df /data", Some(&mut out), None).ok()?;
+    device
+        .shell_command(&"df /data", Some(&mut out), None)
+        .ok()?;
     let text = String::from_utf8_lossy(&out);
     parse_df_output(&text)
 }
 
 fn fetch_ram(device: &mut ADBServerDevice) -> Option<u64> {
     let mut out = Vec::new();
-    device.shell_command(&"cat /proc/meminfo", Some(&mut out), None).ok()?;
+    device
+        .shell_command(&"cat /proc/meminfo", Some(&mut out), None)
+        .ok()?;
     let text = String::from_utf8_lossy(&out);
     parse_meminfo_output(&text)
 }
 
 fn get_ip(device: &mut ADBServerDevice) -> Option<String> {
-    let keys = ["dhcp.wlan0.ipaddress", "dhcp.eth0.ipaddress", "dhcp.wlan1.ipaddress"];
+    let keys = [
+        "dhcp.wlan0.ipaddress",
+        "dhcp.eth0.ipaddress",
+        "dhcp.wlan1.ipaddress",
+    ];
     for key in &keys {
         let mut out = Vec::new();
-        if device.shell_command(&format!("getprop {key}"), Some(&mut out), None).is_err() {
+        if device
+            .shell_command(&format!("getprop {key}"), Some(&mut out), None)
+            .is_err()
+        {
             continue;
         }
         let val = String::from_utf8_lossy(&out).trim().to_string();
@@ -106,7 +122,12 @@ pub fn parse_battery_output(output: &str) -> BatteryInfo {
         }
     }
 
-    BatteryInfo { level, status, temperature, technology }
+    BatteryInfo {
+        level,
+        status,
+        temperature,
+        technology,
+    }
 }
 
 fn parse_battery_status(code: &str) -> String {
@@ -117,7 +138,8 @@ fn parse_battery_status(code: &str) -> String {
         "4" => "not_charging",
         "5" => "full",
         _ => code,
-    }.to_string()
+    }
+    .to_string()
 }
 
 pub fn parse_df_output(output: &str) -> Option<StorageInfo> {
@@ -125,7 +147,9 @@ pub fn parse_df_output(output: &str) -> Option<StorageInfo> {
     lines.next()?;
     let line = lines.next()?;
     let parts: Vec<&str> = line.split_whitespace().collect();
-    if parts.len() < 6 { return None; }
+    if parts.len() < 6 {
+        return None;
+    }
     let total = parts[1].parse::<u64>().ok()? * 1024;
     let used = parts[2].parse::<u64>().ok()? * 1024;
     let free = parts[3].parse::<u64>().ok()? * 1024;
