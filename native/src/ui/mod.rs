@@ -65,6 +65,7 @@ pub struct View {
     pub page: Page,
     pub light: bool,
     pub devices: pages::devices::DevicesView,
+    pub shell: pages::shell::ShellView,
 }
 
 impl View {
@@ -142,6 +143,7 @@ impl View {
                     Page::Settings => {
                         components::card(ui, p, |ui| { ui.heading("Appearance"); ui.checkbox(&mut self.light, "Light theme"); });
                     }
+                    Page::Shell => self.shell.show(ui, state, p, &mut commands),
                     page => {
                         components::card(ui, p, |ui| {
                             ui.heading(format!("{} migration pending", page.title()));

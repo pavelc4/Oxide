@@ -12,6 +12,7 @@ pub struct AppState {
     pub history: VecDeque<(f32, f32)>,
     pub error: Option<String>,
     pub message: Option<String>,
+    pub shell_history: VecDeque<(String, String)>,
     generation: u64,
     next_id: u64,
     pending: HashMap<Kind, Stamp>,
@@ -39,6 +40,7 @@ impl AppState {
         self.info = None;
         self.performance = None;
         self.history.clear();
+        self.shell_history.clear();
         self.error = None;
         self.message = None;
         self.pending.retain(|_, stamp| stamp.serial.is_none());
@@ -119,6 +121,19 @@ impl AppState {
                 self.performance = Some(perf);
             }
             Ok(Payload::Message(message)) => self.message = Some(message),
+            Ok(Payload::Shell { command, output }) => {
+                self.shell_history.push_back((command, output));
+                while self.shell_history.len() > 1
+                    && self
+                        .shell_history
+                        .iter()
+                        .map(|(command, output)| command.len() + output.len())
+                        .sum::<usize>()
+                        > 2 * 1024 * 1024
+                {
+                    self.shell_history.pop_front();
+                }
+            }
         }
         true
     }

@@ -67,7 +67,7 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 - [ ] Apps: filters/search, details, install/export, single/batch actions.
 - [ ] Files: navigation, selection/details, transfer, create/rename/delete.
 - [ ] Process: refresh/filter, details, and supported process actions.
-- [ ] Shell: command execution, history, clear/copy output.
+- [x] Shell: command execution, history, clear/copy output.
 - [ ] Logcat: refresh/pause, filters/search, clear and export.
 - [ ] Audit: opt-in operation history, filtering and explicit clearing.
 - [ ] Settings: native persistence, theme/appearance and supported preferences.
@@ -116,5 +116,9 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   propagated, empty directories are detected with stat, and pulls refuse to
   overwrite existing files. Shell output is bounded and nonzero exit codes
   become errors instead of false success messages.
+- Shell port: **95 native unit tests passed**. Headless clicks verify command
+  submission without executing device work in render. Transcript formatting
+  and export overwrite protection are tested. History is device-scoped and
+  memory-bounded; long-running shell commands cannot be force-cancelled yet.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.

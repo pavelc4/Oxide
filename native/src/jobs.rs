@@ -9,6 +9,8 @@ pub enum Kind {
     Info,
     Performance,
     Wireless,
+    Shell,
+    Export,
 }
 
 #[derive(Debug, Clone)]
@@ -19,6 +21,8 @@ pub enum Command {
     WirelessConnect(String),
     WirelessDisconnect(String),
     WirelessTcpip(u16),
+    Shell(String),
+    ExportText { path: String, contents: String },
 }
 
 impl Command {
@@ -27,6 +31,8 @@ impl Command {
             Self::Devices => Kind::Devices,
             Self::Info => Kind::Info,
             Self::Performance => Kind::Performance,
+            Self::Shell(_) => Kind::Shell,
+            Self::ExportText { .. } => Kind::Export,
             Self::WirelessConnect(_) | Self::WirelessDisconnect(_) | Self::WirelessTcpip(_) => {
                 Kind::Wireless
             }
@@ -36,7 +42,7 @@ impl Command {
     pub fn requires_device(&self) -> bool {
         matches!(
             self,
-            Self::Info | Self::Performance | Self::WirelessTcpip(_)
+            Self::Info | Self::Performance | Self::WirelessTcpip(_) | Self::Shell(_)
         )
     }
 }
@@ -55,6 +61,7 @@ pub enum Payload {
     Info(Box<DeviceInfo>),
     Performance(monitor::PerfSnapshot),
     Message(String),
+    Shell { command: String, output: String },
 }
 
 #[derive(Debug)]
@@ -142,6 +149,27 @@ impl Drop for Jobs {
 fn execute(command: Command, serial: Option<&str>) -> Result<Payload, String> {
     use crate::device::{net::wireless, state::connect_serial};
     match command {
+        Command::Shell(command) => {
+            if command.trim().is_empty() {
+                return Err("Enter a shell command first.".into());
+            }
+            let output = crate::device::shell::logcat::shell_cmd(
+                &mut connect_serial(serial.ok_or("No device selected.")?),
+                &command,
+            )?;
+            Ok(Payload::Shell { command, output })
+        }
+        Command::ExportText { path, contents } => {
+            use std::io::Write;
+            let mut file = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+                .map_err(|e| format!("Cannot export {path}: {e}"))?;
+            file.write_all(contents.as_bytes())
+                .map_err(|e| format!("Cannot write {path}: {e}"))?;
+            Ok(Payload::Message(format!("Exported to {path}.")))
+        }
         Command::Devices => crate::device::core::list::list_adb_checked().map(|devices| {
             Payload::Devices(
                 devices
@@ -242,6 +270,33 @@ mod tests {
     fn invalid_wireless_address_returns_error_without_touching_adb() {
         assert!(execute(Command::WirelessConnect("not-an-address".into()), None).is_err());
         assert!(execute(Command::WirelessTcpip(0), Some("unit-test")).is_err());
+    }
+
+    #[test]
+    fn text_export_never_silently_overwrites_an_existing_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("shell.txt").to_string_lossy().into_owned();
+        assert!(
+            execute(
+                Command::ExportText {
+                    path: path.clone(),
+                    contents: "first".into()
+                },
+                None
+            )
+            .is_ok()
+        );
+        assert!(
+            execute(
+                Command::ExportText {
+                    path: path.clone(),
+                    contents: "second".into()
+                },
+                None
+            )
+            .is_err()
+        );
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "first");
     }
 
     #[test]
