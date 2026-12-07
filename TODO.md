@@ -1,0 +1,95 @@
+# Native egui migration
+
+Migrate the desktop application to pure Rust with egui/eframe. Preserve the
+existing layout, navigation, appearance, workflows, and original assets. The
+Svelte/Tauri sources remain the reference until native parity is verified.
+
+## Commit rules
+
+- Make one logical, independently testable change per commit. Include its tests
+  and checklist updates in the same commit.
+- Unit tests must pass before every commit. Record the actual command/result in
+  the commit body; do not commit a failing or untested step.
+- Use a descriptive `type(scope): summary` header, an explanation, and trailers:
+
+  ```text
+  Signed-off-by: pavelc4 <pavelc4@users.noreply.github.com>
+  Assisted-by: LLM
+  ```
+
+- Never push. `AGENTS.md` is intentionally local: never stage or force-add it.
+- Do not delete or overwrite existing assets, including `static/device.svg`,
+  `src-tauri/icons/`, and the existing shape artwork. Removing the old runtime
+  does not authorize removing its assets.
+
+## Architecture
+
+- One Rust package in `native/`, not a multi-crate workspace.
+- `app.rs` owns application state and navigation; `ui/` renders it and produces
+  typed commands. Page-specific filters, selection, and scroll state live with
+  their pages.
+- `jobs.rs` executes device/file work away from the UI thread and delivers typed
+  results. Track the request and device so stale results cannot replace a new
+  selection. Do not submit work on every repaint or block discovery behind a
+  long transfer.
+- Reuse `device/`, `fastboot/`, `core/`, `audit/`, and `setup/` logic without a
+  dependency on Tauri or JavaScript.
+- Keep saved Rust configuration compatible. Browser `localStorage` preferences
+  need explicit native equivalents; importing old WebView storage is not
+  automatic.
+- Do not turn demo output into production device data or silently expand scope
+  to the unfinished Tauri commands.
+
+## Implementation checklist
+
+### Baseline and reusable backend
+
+- [x] Run the existing Rust unit suite with isolated data/temp directories.
+- [ ] Create the native package and preserve existing backend unit coverage.
+- [ ] Make native tests independent of a running GUI, ADB server, USB device,
+      and the user's configuration.
+- [ ] Preserve every tracked asset; compare the asset list/content at cutover.
+
+### Native runtime and application shell
+
+- [ ] Add the native window, shutdown handling, and embedded application icon.
+- [ ] Add typed background commands/results, bounded work, stale-result
+      rejection, and polling that does not duplicate work per frame.
+- [ ] Port theme colors, typography, corner styles, and shared controls.
+- [ ] Keep the navigation destinations from `Sidebar.svelte` and persist page
+      state across navigation.
+- [ ] Display the original device SVG through a native image loader.
+- [ ] Cover navigation and loading/empty/error states with headless UI tests.
+
+### Screens (one logical screen/workflow per commit)
+
+- [ ] Devices: discovery, selection, information, performance, wireless ADB.
+- [ ] Apps: filters/search, details, install/export, single/batch actions.
+- [ ] Files: navigation, selection/details, transfer, create/rename/delete.
+- [ ] Process: refresh/filter, details, and supported process actions.
+- [ ] Shell: command execution, history, clear/copy output.
+- [ ] Logcat: refresh/pause, filters/search, clear and export.
+- [ ] Audit: opt-in operation history, filtering and explicit clearing.
+- [ ] Settings: native persistence, theme/appearance and supported preferences.
+- [ ] Flasher: reproduce the page and distinguish supported backend operations
+      from previously unwired features; never simulate a successful flash.
+
+### Cutover and verification
+
+- [ ] Run formatting, Clippy, and the complete native unit suite.
+- [ ] Build and launch the native executable without Tauri, Bun, or a dev server.
+- [ ] Compare screens with the existing UI at narrow and wide desktop sizes.
+- [ ] Exercise keyboard navigation, both themes, dialogs, disconnects, errors,
+      and non-destructive controls. Record what requires real hardware.
+- [ ] Make native run/test/build commands primary in the README.
+- [ ] Review staged files: no `AGENTS.md`, no deleted/overwritten assets, no
+      unrelated changes. Commit locally only after unit tests pass.
+
+## Validation record
+
+- Baseline: `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib`,
+  with fresh `XDG_DATA_HOME` and `TMPDIR`: **68 passed, 0 failed, 0 ignored**.
+  Existing warnings remain. The device-list smoke test started the local ADB
+  daemon through `adb_client`; native unit tests must avoid that side effect.
+- An unchecked item is not a claim of completion. Hardware-destructive
+  operations require separate explicit authorization and are not smoke tests.
