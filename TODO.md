@@ -56,7 +56,7 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 - [ ] Add typed background commands/results, bounded work, stale-result
       rejection, and polling that does not duplicate work per frame.
 - [ ] Port theme colors, typography, corner styles, and shared controls.
-- [ ] Keep the navigation destinations from `Sidebar.svelte` and persist page
+- [x] Keep the navigation destinations from `Sidebar.svelte` and persist page
       state across navigation.
 - [ ] Display the original device SVG through a native image loader.
 - [ ] Cover navigation and loading/empty/error states with headless UI tests.
@@ -101,5 +101,9 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   --lib` passed **83 tests**, including bounded admission, independent jobs,
   worker failures, duplicate-request prevention, disconnect handling, and
   rejection of results for a previously selected device.
+- Initial shell: **85 unit tests passed**, including clicks through all nine
+  navigation destinations in dark/light themes and computed AA text contrast.
+  Original Roboto/JetBrains font families and outlined Material icons are
+  embedded with licenses. Unported screens are explicitly marked pending.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.

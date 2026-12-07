@@ -1,0 +1,203 @@
+pub mod components;
+pub mod pages;
+pub mod theme;
+
+use crate::{jobs::Command, state::AppState};
+use eframe::egui::{self, RichText};
+use theme::Palette;
+
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    #[default]
+    Devices,
+    Apps,
+    Files,
+    Process,
+    Shell,
+    Flasher,
+    Logcat,
+    Audit,
+    Settings,
+}
+
+impl Page {
+    pub const ALL: [Self; 9] = [
+        Self::Devices,
+        Self::Apps,
+        Self::Files,
+        Self::Process,
+        Self::Shell,
+        Self::Flasher,
+        Self::Logcat,
+        Self::Audit,
+        Self::Settings,
+    ];
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Devices => "Devices",
+            Self::Apps => "Apps",
+            Self::Files => "Files",
+            Self::Process => "Process",
+            Self::Shell => "Shell",
+            Self::Flasher => "Flasher",
+            Self::Logcat => "Logcat",
+            Self::Audit => "Audit",
+            Self::Settings => "Settings",
+        }
+    }
+    pub fn glyph(self) -> char {
+        match self {
+            Self::Devices => '\u{e1b1}',
+            Self::Apps => '\u{e5c3}',
+            Self::Files => '\u{e2c8}',
+            Self::Process => '\u{e322}',
+            Self::Shell => '\u{eb8e}',
+            Self::Flasher => '\u{ea0b}',
+            Self::Logcat => '\u{e048}',
+            Self::Audit => '\u{e889}',
+            Self::Settings => '\u{e8b8}',
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct View {
+    pub page: Page,
+    pub light: bool,
+}
+
+impl View {
+    pub fn show(&mut self, root: &mut egui::Ui, state: &mut AppState) -> Vec<Command> {
+        let p = Palette::new(self.light);
+        let mut commands = Vec::new();
+        egui::Panel::left("navigation")
+            .exact_size(68.0)
+            .resizable(false)
+            .frame(egui::Frame::new().fill(p.background).inner_margin(10))
+            .show(root, |ui| {
+                ui.add_space(10.0);
+                ui.label(theme::icon('\u{ea4b}').size(30.0).color(p.primary));
+                ui.add_space(18.0);
+                for page in Page::ALL {
+                    let selected = self.page == page;
+                    let button = egui::Button::new(theme::icon(page.glyph()).color(if selected {
+                        p.on_primary
+                    } else {
+                        p.muted
+                    }))
+                    .min_size(egui::vec2(44.0, 44.0))
+                    .fill(if selected { p.primary } else { p.background });
+                    let response = ui
+                        .add(button)
+                        .on_hover_text(page.title())
+                        .on_hover_cursor(egui::CursorIcon::PointingHand);
+                    response.widget_info(|| {
+                        egui::WidgetInfo::labeled(egui::Role::Button, true, page.title())
+                    });
+                    if response.clicked() {
+                        self.page = page;
+                    }
+                }
+            });
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(p.background).inner_margin(24)).show(root, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.vertical(|ui| {
+                    ui.heading(if self.page == Page::Devices { "OXIDE" } else { self.page.title() });
+                    ui.label(RichText::new("Android device manager").color(p.muted).size(12.0));
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.button("Refresh devices").clicked() { commands.push(Command::Devices); }
+                    let mut selected = state.selected.clone();
+                    egui::ComboBox::from_id_salt("device-picker")
+                        .selected_text(selected.as_deref().unwrap_or("Select device"))
+                        .show_ui(ui, |ui| {
+                            for device in &state.devices {
+                                ui.selectable_value(&mut selected, Some(device.serial.clone()), &device.serial);
+                            }
+                        }).response.on_hover_text("Selected device");
+                    state.select(selected);
+                });
+            });
+            ui.add_space(18.0);
+            if let Some(error) = state.error.clone() {
+                components::card(ui, p, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.colored_label(p.error, error);
+                        if ui.button("Dismiss error").clicked() { state.error = None; }
+                    });
+                });
+            }
+            if let Some(message) = state.message.clone() {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(message);
+                    if ui.button("Dismiss message").clicked() { state.message = None; }
+                });
+            }
+            egui::ScrollArea::vertical().id_salt(("page", self.page.title())).show(ui, |ui| {
+                match self.page {
+                    Page::Devices => {
+                        components::card(ui, p, |ui| {
+                            ui.heading("Device overview migration");
+                            ui.label("The native shell is running. Device overview is the next porting step.");
+                        });
+                    }
+                    Page::Settings => {
+                        components::card(ui, p, |ui| { ui.heading("Appearance"); ui.checkbox(&mut self.light, "Light theme"); });
+                    }
+                    page => {
+                        components::card(ui, p, |ui| {
+                            ui.heading(format!("{} migration pending", page.title()));
+                            ui.label("This screen has not been ported yet. The existing Tauri screen remains the reference; no device action is simulated here.");
+                        });
+                    }
+                }
+            });
+        });
+        commands
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_kittest::{Harness, kittest::Queryable};
+
+    #[test]
+    fn navigation_activates_real_destinations_in_both_themes() {
+        for light in [false, true] {
+            let mut harness = Harness::builder()
+                .with_size(egui::vec2(1180.0, 800.0))
+                .build_ui_state(
+                    |ui, (view, state): &mut (View, AppState)| {
+                        if !ui.ctx().data(|data| {
+                            data.get_temp::<bool>(egui::Id::unique("fonts-ready"))
+                                .unwrap_or(false)
+                        }) {
+                            theme::install(ui.ctx());
+                            ui.ctx().data_mut(|data| {
+                                data.insert_temp(egui::Id::unique("fonts-ready"), true)
+                            });
+                        }
+                        Palette::new(view.light).apply(ui.ctx(), view.light);
+                        view.show(ui, state);
+                    },
+                    (
+                        View {
+                            light,
+                            ..View::default()
+                        },
+                        AppState::default(),
+                    ),
+                );
+            harness.run();
+            for page in Page::ALL {
+                harness
+                    .get_by_role_and_label(egui::Role::Button, page.title())
+                    .click();
+                harness.run();
+                assert_eq!(harness.state().0.page, page);
+            }
+            harness.check_accessibility();
+        }
+    }
+}
