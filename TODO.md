@@ -97,5 +97,9 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   `cargo test --manifest-path src-tauri/Cargo.toml --lib` passed **70 tests**.
   Config/filesystem tests use isolated fixtures; setup/device-list unit tests
   no longer contact the live ADB service.
+- Background foundation: `cargo test --locked --manifest-path native/Cargo.toml
+  --lib` passed **83 tests**, including bounded admission, independent jobs,
+  worker failures, duplicate-request prevention, disconnect handling, and
+  rejection of results for a previously selected device.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.

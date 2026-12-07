@@ -3,8 +3,14 @@ use adb_client::server::DeviceShort;
 use std::net::SocketAddrV4;
 
 pub fn list_adb() -> Vec<DeviceShort> {
+    list_adb_checked().unwrap_or_default()
+}
+
+pub fn list_adb_checked() -> Result<Vec<DeviceShort>, String> {
     let mut server = ADBServer::new(server_address());
-    server.devices().unwrap_or_default()
+    server
+        .devices()
+        .map_err(|error| format!("Cannot list ADB devices: {error}"))
 }
 
 fn server_address() -> SocketAddrV4 {
