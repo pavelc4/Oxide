@@ -40,12 +40,11 @@ async fn open(serial: &str) -> Result<NusbFastBoot, String> {
         .await
         .map_err(|e| format!("list fastboot devices: {e}"))?;
     for info in infos {
-        if let Ok(mut fb) = NusbFastBoot::from_info(&info).await {
-            if let Ok(s) = fb.get_var("serialno").await {
-                if s == serial {
-                    return Ok(fb);
-                }
-            }
+        if let Ok(mut fb) = NusbFastBoot::from_info(&info).await
+            && let Ok(s) = fb.get_var("serialno").await
+            && s == serial
+        {
+            return Ok(fb);
         }
     }
     Err(format!("fastboot device {serial} not found"))
@@ -105,18 +104,5 @@ pub async fn reboot_bootloader(serial: &str) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_fastboot_device_structure() {
-        let dev = FastbootDevice {
-            serial: Some("abc123".into()),
-            vendor_id: 0x18d1,
-            product_id: 0x4ee0,
-            bus_info: "1:2".into(),
-        };
-        assert_eq!(dev.serial.as_deref(), Some("abc123"));
-        assert_eq!(dev.vendor_id, 0x18d1);
-    }
-}
+#[path = "../../tests/unit/fastboot/flasher.rs"]
+mod tests;
