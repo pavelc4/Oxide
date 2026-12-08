@@ -34,6 +34,8 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   long transfer.
 - Reuse `device/`, `fastboot/`, `core/`, `audit/`, and `setup/` logic without a
   dependency on Tauri or JavaScript.
+- Keep native unit tests in `native/tests/unit/` and public contract tests in
+  `native/tests/`; source files should only point to their test modules.
 - Keep saved Rust configuration compatible. Browser `localStorage` preferences
   need explicit native equivalents; importing old WebView storage is not
   automatic.
@@ -76,14 +78,24 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 
 ### Cutover and verification
 
-- [ ] Run formatting, Clippy, and the complete native unit suite.
-- [ ] Build and launch the native executable without Tauri, Bun, or a dev server.
+- [x] Run formatting, Clippy, and the complete native test suite.
+- [x] Build and launch the native executable without Tauri, Bun, or a dev server.
 - [ ] Compare screens with the existing UI at narrow and wide desktop sizes.
 - [ ] Exercise keyboard navigation, both themes, dialogs, disconnects, errors,
       and non-destructive controls. Record what requires real hardware.
-- [ ] Make native run/test/build commands primary in the README.
+- [x] Make native run/test/build commands primary in the README.
 - [ ] Review staged files: no `AGENTS.md`, no deleted/overwritten assets, no
       unrelated changes. Commit locally only after unit tests pass.
+
+### Test and module cleanup
+
+- [x] Move unit-test implementations to `native/tests/unit/` while retaining
+      private access through test-only child modules.
+- [x] Split worker command execution and File Explorer detail controls out of
+      their large source files.
+- [x] Keep each native Rust source file under 500 lines.
+- [ ] Remove the legacy Tauri runtime after its Svelte/Tauri reference tree is
+      no longer needed for parity verification; preserve its icon assets.
 
 ## Validation record
 
@@ -164,5 +176,14 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   Flash/erase/slot changes/OEM/sideload are explicitly unavailable rather than
   simulated. Plan scanning rejects invalid folders and excludes non-files;
   native tests do not enumerate USB or perform Fastboot writes.
+- Test/module cleanup: `cargo fmt --all --manifest-path native/Cargo.toml -- --check`,
+  `cargo clippy --locked --manifest-path native/Cargo.toml --all-targets
+  --all-features -- -D warnings`, and `cargo test --locked --manifest-path
+  native/Cargo.toml --tests` passed. The suite contains **126 unit tests and 2
+  integration contract tests**. Unit tests now live in `native/tests/unit/`;
+  worker execution and file details are separate modules. No native Rust source
+  file exceeds 500 lines. Tauri remains only in the retained legacy reference
+  tree and is not a dependency of the native application. Linux build/launch
+  was checked; hardware operations and other desktop platforms remain untested.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.
