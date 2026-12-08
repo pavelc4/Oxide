@@ -1,8 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let icon =
-        eframe::icon_data::from_png_bytes(include_bytes!("../../src-tauri/icons/128x128.png"))?;
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icons/128x128.png"))?;
     eframe::run_native(
         "com.oxide.prjkt",
         eframe::NativeOptions {

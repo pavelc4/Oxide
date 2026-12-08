@@ -132,7 +132,7 @@ fn device_art(ui: &mut egui::Ui, state: &AppState, p: Palette) {
     card(ui, p, |ui| {
         ui.vertical_centered(|ui| {
             ui.add(
-                egui::Image::new(egui::include_image!("../../../../static/device.svg"))
+                egui::Image::new(egui::include_image!("../../../assets/device.svg"))
                     .fit_to_exact_size(egui::vec2(137.0, 290.0))
                     .alt_text("Connected device mockup"),
             );

@@ -7,6 +7,19 @@ description = "Native Rust desktop client for Android device management"
 
 [lib]
 name = "oxide_native"
+path = "native/src/lib.rs"
+
+[[bin]]
+name = "oxide-native"
+path = "native/src/main.rs"
+
+[[example]]
+name = "capture_ui"
+path = "native/examples/capture_ui.rs"
+
+[[test]]
+name = "contracts"
+path = "native/tests/contracts.rs"
 
 [dependencies]
 adb_client = "3.2"

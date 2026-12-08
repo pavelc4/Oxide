@@ -23,13 +23,13 @@ Oxide is a native Rust desktop app for inspecting and managing Android devices o
 The native Rust package is the application entry point. No Bun, Vite, Tauri, or WebView is needed to build or run it.
 
 ```sh
-cargo run --locked --manifest-path native/Cargo.toml
+cargo run --locked
 ```
 
 Build a release binary with:
 
 ```sh
-cargo build --release --locked --manifest-path native/Cargo.toml
+cargo build --release --locked
 ```
 
 Oxide connects to the local ADB server at `127.0.0.1:5037`; start it separately with `adb start-server` when needed.
@@ -39,12 +39,12 @@ Oxide connects to the local ADB server at `127.0.0.1:5037`; start it separately 
 Unit tests are stored under `native/tests/unit/`. Public integration contracts are in `native/tests/contracts.rs`.
 
 ```sh
-cargo test --locked --manifest-path native/Cargo.toml --tests
-cargo fmt --all --manifest-path native/Cargo.toml -- --check
-cargo clippy --locked --manifest-path native/Cargo.toml --all-targets --all-features -- -D warnings
+cargo test --locked --tests
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets --all-features -- -D warnings
 ```
 
-The legacy `src/` and `src-tauri/` trees remain as migration references. They are not used by the native application; the original icon assets under `src-tauri/icons/` are still embedded by the native executable.
+Oxide is fully native: there is no Svelte, Tauri, WebView, Bun, or Node.js source in the repository. The original device artwork, shape references, and icon assets are preserved under `native/assets/`; the executable embeds the icons from there.
 
 ## Supported Platforms
 - Linux: native build verified

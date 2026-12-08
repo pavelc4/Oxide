@@ -2,7 +2,7 @@
 
 Migrate the desktop application to pure Rust with egui/eframe. Preserve the
 existing layout, navigation, appearance, workflows, and original assets. The
-Svelte/Tauri sources remain the reference until native parity is verified.
+web stack has been removed; the native application is the only source tree.
 
 ## Commit rules
 
@@ -18,13 +18,14 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   ```
 
 - Never push. `AGENTS.md` is intentionally local: never stage or force-add it.
-- Do not delete or overwrite existing assets, including `static/device.svg`,
-  `src-tauri/icons/`, and the existing shape artwork. Removing the old runtime
-  does not authorize removing its assets.
+- Do not delete or overwrite existing assets, including `native/assets/device.svg`,
+  `native/assets/icons/`, and the existing shape references. Removing the old
+  runtime does not authorize removing its assets.
 
 ## Architecture
 
-- One Rust package in `native/`, not a multi-crate workspace.
+- One Rust package in the repository root, not a multi-crate workspace. Its
+  application source remains organized under `native/src/`.
 - `app.rs` owns application state and navigation; `ui/` renders it and produces
   typed commands. Page-specific filters, selection, and scroll state live with
   their pages.
@@ -40,7 +41,7 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   need explicit native equivalents; importing old WebView storage is not
   automatic.
 - Do not turn demo output into production device data or silently expand scope
-  to the unfinished Tauri commands.
+  to unfinished legacy operations.
 
 ## Implementation checklist
 
@@ -50,7 +51,7 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 - [x] Create the native package and preserve existing backend unit coverage.
 - [x] Make native tests independent of a running GUI, ADB server, USB device,
       and the user's configuration.
-- [ ] Preserve every tracked asset; compare the asset list/content at cutover.
+- [x] Preserve every tracked asset; compare the asset list/content at cutover.
 
 ### Native runtime and application shell
 
@@ -58,7 +59,7 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 - [ ] Add typed background commands/results, bounded work, stale-result
       rejection, and polling that does not duplicate work per frame.
 - [x] Port theme colors, typography, corner styles, and shared controls.
-- [x] Keep the navigation destinations from `Sidebar.svelte` and persist page
+- [x] Keep the original navigation destinations and persist page
       state across navigation.
 - [x] Display the original device SVG through a native image loader.
 - [ ] Cover navigation and loading/empty/error states with headless UI tests.
@@ -94,8 +95,11 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 - [x] Split worker command execution and File Explorer detail controls out of
       their large source files.
 - [x] Keep each native Rust source file under 500 lines.
-- [ ] Remove the legacy Tauri runtime after its Svelte/Tauri reference tree is
-      no longer needed for parity verification; preserve its icon assets.
+- [x] Remove the Tauri runtime/build crate and move the Rust manifest and lock
+      file to the repository root while preserving all original icon assets.
+- [x] Remove the Svelte/Vite/Bun/Node.js web tree, configuration, lockfile, and
+      package manifest; relocate the device artwork and shape references into
+      `native/assets/` without changing their contents.
 
 ## Validation record
 
@@ -176,14 +180,27 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   Flash/erase/slot changes/OEM/sideload are explicitly unavailable rather than
   simulated. Plan scanning rejects invalid folders and excludes non-files;
   native tests do not enumerate USB or perform Fastboot writes.
-- Test/module cleanup: `cargo fmt --all --manifest-path native/Cargo.toml -- --check`,
-  `cargo clippy --locked --manifest-path native/Cargo.toml --all-targets
-  --all-features -- -D warnings`, and `cargo test --locked --manifest-path
-  native/Cargo.toml --tests` passed. The suite contains **126 unit tests and 2
+- Test/module cleanup: the then-current manifest-based `cargo fmt`, Clippy, and
+  `cargo test --tests` checks passed. The suite contains **126 unit tests and 2
   integration contract tests**. Unit tests now live in `native/tests/unit/`;
   worker execution and file details are separate modules. No native Rust source
-  file exceeds 500 lines. Tauri remains only in the retained legacy reference
-  tree and is not a dependency of the native application. Linux build/launch
-  was checked; hardware operations and other desktop platforms remain untested.
+  file exceeds 500 lines. The native application has no Tauri dependency. Linux
+  build/launch was checked; hardware operations and other desktop platforms
+  remain untested.
+- Native cutover: the root `Cargo.toml` points to the maintained source in
+  `native/src/`; `Cargo.lock` is at the root. The Tauri Rust runtime, build
+  configuration, and CLI command were removed, and the original icon files were
+  moved byte-for-byte to `native/assets/icons/`.
+- Root manifest cutover: `cargo test --locked --tests` passed **126 unit tests
+  and 2 contract tests**; `cargo build --locked`, `cargo clippy --locked
+  --all-targets --all-features -- -D warnings`, and `cargo fmt --all --
+  --check` passed, as did all 18 headless dark/light page captures from the
+  native capture example. The native executable stayed up through an 8-second
+  launch check. All six relocated icon files are byte-identical; other tracked
+  art/font assets are unchanged.
+- Full native cleanup: the Svelte, Vite, Bun, Node.js, and Tauri source and
+  configuration trees were removed. `native/assets/device.svg` and
+  `native/assets/shapes/` are byte-identical copies of the former artwork and
+  reference sources. The root `Cargo.toml` remains the only build manifest.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.
