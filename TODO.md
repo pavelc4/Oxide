@@ -64,7 +64,7 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 ### Screens (one logical screen/workflow per commit)
 
 - [x] Devices: discovery, selection, information, performance, wireless ADB.
-- [ ] Apps: filters/search, details, install/export, single/batch actions.
+- [x] Apps: filters/search, details, install/export, single/batch actions.
 - [ ] Files: navigation, selection/details, transfer, create/rename/delete.
 - [ ] Process: refresh/filter, details, and supported process actions.
 - [x] Shell: command execution, history, clear/copy output.
@@ -120,5 +120,13 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   submission without executing device work in render. Transcript formatting
   and export overwrite protection are tested. History is device-scoped and
   memory-bounded; long-running shell commands cannot be force-cancelled yet.
+- Apps port: **104 native unit tests passed**, and **78 legacy backend tests
+  passed**. Tests exercise filter changes, detail requests, batch selection,
+  all six package actions, APK install/export command emission, confirmation
+  accept/cancel/Escape, and stale package results. A selected APK no longer
+  includes unrelated sibling APKs; split folders use Package Manager sessions
+  and propagate staging/commit failures. Both themes were rendered at 640 and
+  1180 points; this caught and fixed overlapping header controls and selected
+  text colors. APK operations on real devices remain unverified.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.

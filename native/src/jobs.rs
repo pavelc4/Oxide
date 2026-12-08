@@ -11,6 +11,10 @@ pub enum Kind {
     Wireless,
     Shell,
     Export,
+    Packages,
+    PackageInfo,
+    PackageWork,
+    Transfer,
 }
 
 #[derive(Debug, Clone)]
@@ -22,7 +26,53 @@ pub enum Command {
     WirelessDisconnect(String),
     WirelessTcpip(u16),
     Shell(String),
-    ExportText { path: String, contents: String },
+    ExportText {
+        path: String,
+        contents: String,
+    },
+    Packages(PackageFilter),
+    PackageInfo(String),
+    PackageWork {
+        action: PackageAction,
+        packages: Vec<String>,
+    },
+    InstallApk(String),
+    ExportApk {
+        package: String,
+        destination: String,
+    },
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum PackageFilter {
+    #[default]
+    All,
+    User,
+    System,
+    Enabled,
+    Disabled,
+}
+
+impl PackageFilter {
+    pub fn flag(self) -> Option<&'static str> {
+        match self {
+            Self::All => None,
+            Self::User => Some("-3"),
+            Self::System => Some("-s"),
+            Self::Enabled => Some("-e"),
+            Self::Disabled => Some("-d"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PackageAction {
+    Launch,
+    Stop,
+    Enable,
+    Disable,
+    Clear,
+    Uninstall,
 }
 
 impl Command {
@@ -33,6 +83,10 @@ impl Command {
             Self::Performance => Kind::Performance,
             Self::Shell(_) => Kind::Shell,
             Self::ExportText { .. } => Kind::Export,
+            Self::Packages(_) => Kind::Packages,
+            Self::PackageInfo(_) => Kind::PackageInfo,
+            Self::PackageWork { .. } => Kind::PackageWork,
+            Self::InstallApk(_) | Self::ExportApk { .. } => Kind::Transfer,
             Self::WirelessConnect(_) | Self::WirelessDisconnect(_) | Self::WirelessTcpip(_) => {
                 Kind::Wireless
             }
@@ -40,9 +94,12 @@ impl Command {
     }
 
     pub fn requires_device(&self) -> bool {
-        matches!(
+        !matches!(
             self,
-            Self::Info | Self::Performance | Self::WirelessTcpip(_) | Self::Shell(_)
+            Self::Devices
+                | Self::WirelessConnect(_)
+                | Self::WirelessDisconnect(_)
+                | Self::ExportText { .. }
         )
     }
 }
@@ -62,6 +119,8 @@ pub enum Payload {
     Performance(monitor::PerfSnapshot),
     Message(String),
     Shell { command: String, output: String },
+    Packages(Vec<String>),
+    PackageInfo(Box<crate::device::app::manager::PackageInfo>),
 }
 
 #[derive(Debug)]
@@ -149,6 +208,79 @@ impl Drop for Jobs {
 fn execute(command: Command, serial: Option<&str>) -> Result<Payload, String> {
     use crate::device::{net::wireless, state::connect_serial};
     match command {
+        Command::Packages(filter) => {
+            let mut device = connect_serial(serial.ok_or("No device selected.")?);
+            let suffix = filter.flag().unwrap_or_default();
+            let output = crate::device::shell::logcat::shell_cmd(
+                &mut device,
+                &format!("pm list packages {suffix}"),
+            )?;
+            Ok(Payload::Packages(
+                crate::device::app::manager::parse_pm_output(&output),
+            ))
+        }
+        Command::PackageInfo(package) => {
+            crate::device::shell::arguments::package(&package)?;
+            crate::device::app::manager::get_package_info(
+                &mut connect_serial(serial.ok_or("No device selected.")?),
+                &package,
+            )
+            .map(|info| Payload::PackageInfo(Box::new(info)))
+        }
+        Command::PackageWork { action, packages } => {
+            use crate::device::{app::manager, shell::arguments};
+            if packages.is_empty() {
+                return Err("Select at least one package.".into());
+            }
+            for package in &packages {
+                arguments::package(package)?;
+            }
+            let mut device = connect_serial(serial.ok_or("No device selected.")?);
+            for (index, package) in packages.iter().enumerate() {
+                let result = match action {
+                    PackageAction::Launch => manager::start_package_app(&mut device, package),
+                    PackageAction::Uninstall => {
+                        manager::uninstall_package(&mut device, package, None)
+                    }
+                    PackageAction::Stop => manager::force_stop_package(&mut device, package),
+                    PackageAction::Enable => manager::enable_package(&mut device, package),
+                    PackageAction::Disable => manager::disable_package(&mut device, package),
+                    PackageAction::Clear => manager::clear_package(&mut device, package),
+                };
+                result.map_err(|e| {
+                    format!(
+                        "{index}/{} packages completed; {package} failed: {e}",
+                        packages.len()
+                    )
+                })?;
+            }
+            Ok(Payload::Message(format!(
+                "{action:?} completed for {} package(s). Refresh the package list to update it.",
+                packages.len()
+            )))
+        }
+        Command::InstallApk(path) => {
+            crate::device::app::manager::install_apk(
+                &mut connect_serial(serial.ok_or("No device selected.")?),
+                &path,
+                None,
+            )?;
+            Ok(Payload::Message(
+                "APK installation completed. Refresh the package list.".into(),
+            ))
+        }
+        Command::ExportApk {
+            package,
+            destination,
+        } => {
+            crate::device::shell::arguments::package(&package)?;
+            let path = crate::device::app::manager::pull_package_apk(
+                &mut connect_serial(serial.ok_or("No device selected.")?),
+                &package,
+                &destination,
+            )?;
+            Ok(Payload::Message(format!("APK exported to {path}.")))
+        }
         Command::Shell(command) => {
             if command.trim().is_empty() {
                 return Err("Enter a shell command first.".into());

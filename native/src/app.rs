@@ -14,6 +14,7 @@ pub struct OxideApp {
     next_info: Instant,
     next_performance: Instant,
     active_serial: Option<String>,
+    active_page: ui::Page,
 }
 
 impl OxideApp {
@@ -28,6 +29,7 @@ impl OxideApp {
             next_info: Instant::now(),
             next_performance: Instant::now(),
             active_serial: None,
+            active_page: ui::Page::Devices,
         })
     }
 
@@ -57,6 +59,17 @@ impl eframe::App for OxideApp {
             self.active_serial.clone_from(&self.state.selected);
             self.next_info = now;
             self.next_performance = now;
+            self.view.apps.reset_device();
+            self.view.confirmation = None;
+            if self.view.page == ui::Page::Apps && self.state.selected.is_some() {
+                self.dispatch(self.view.apps.refresh_command());
+            }
+        }
+        if self.active_page != self.view.page {
+            self.active_page = self.view.page;
+            if self.active_page == ui::Page::Apps && self.state.selected.is_some() {
+                self.dispatch(self.view.apps.refresh_command());
+            }
         }
         if self.state.selected.is_some() && self.view.page == ui::Page::Devices {
             if now >= self.next_info {

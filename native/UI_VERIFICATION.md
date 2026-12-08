@@ -1,0 +1,46 @@
+# Native UI migration checks
+
+This is verification of the migrated UI, not a claim of complete app parity or
+hardware certification. Unported destinations remain explicitly marked pending.
+
+## Direction
+
+ENERGY 2 / RHYTHM 2 / MOTION 1, following the existing Oxide UI.
+
+- Colors: reuse the warm Oxide surfaces and accent, with a working light theme.
+- Layout: keep the icon rail, device picker, package list, and detail pane;
+  stack the list and detail pane at narrow desktop sizes.
+- Typography/icons: embed the existing Roboto, JetBrains Mono, and outlined
+  Material families so the app works offline with the same visual language.
+- Panels/spacing: separate browsing, inspection, and device actions using the
+  original rounded surface hierarchy, without adding decorative effects.
+- Motion: immediate state feedback only; no looping decorative animation.
+- Images: display the original device SVG; create no replacement artwork.
+
+## Apps checkpoint
+
+- PASS, controls: headless clicks cover filter changes, package details,
+  select-visible/clear, launch/stop/enable/disable/clear/uninstall, install,
+  export, and refresh. Device operations emit typed background commands, not
+  simulated success results. Clipboard detail formatting is inspected in code.
+- PASS, confirmation: accept emits the requested command; Cancel and Escape
+  dismiss; changing devices disables acceptance and clears pending actions.
+- PASS, states: empty/no-device and loading text are explicit; errors use the
+  shared dismissible error surface. Old filters/device responses are rejected
+  by request identity tests.
+- PASS, themes/contrast: text/action pair contrast is computed in unit tests;
+  selected controls use the on-primary color without a global text override.
+- PASS, responsive layout: GPU-rendered narrow/wide captures inspected at
+  640/1180 points in both themes; header controls no longer overlap the title.
+- PASS, honesty/assets: fixture data exists only in tests/capture example and
+  is marked as a fixture. Original assets are unchanged. No performance,
+  security, usage, or compliance figures are invented.
+- PASS, native implementation: source widgets, labelled inputs, button roles,
+  focus/disabled states, and modal Escape handling are used directly in egui.
+  HTML/CSS media and browser performance rules do not apply to this native UI.
+
+Run `cargo run --locked --manifest-path native/Cargo.toml --example capture_ui
+-- /tmp/opencode/oxide-ui` for reproducible renders without device operations.
+
+Real-device install/export and destructive actions have not been executed.
+Headless command-emission checks do not prove hardware operation success.

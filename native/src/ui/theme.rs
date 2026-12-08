@@ -67,7 +67,8 @@ impl Palette {
         style.spacing.button_padding = egui::vec2(14.0, 10.0);
         style.spacing.interact_size.y = 40.0;
         style.animation_time = 0.0;
-        style.visuals.override_text_color = Some(self.text);
+        style.visuals.override_text_color = None;
+        style.visuals.weak_text_color = Some(self.muted);
         style.visuals.panel_fill = self.background;
         style.visuals.window_fill = self.panel;
         style.visuals.extreme_bg_color = self.panel;
@@ -91,7 +92,7 @@ impl Palette {
         style.visuals.widgets.hovered.bg_fill = self.elevated;
         style.visuals.widgets.hovered.bg_stroke = Stroke::new(1.5, self.primary);
         style.visuals.widgets.active.bg_stroke = Stroke::new(2.0, self.primary);
-        style.visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, self.muted);
+        style.visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, self.text);
         ctx.set_global_style(style);
     }
 }
@@ -167,6 +168,19 @@ mod tests {
                 let ratio = (a.max(b) + 0.05) / (a.min(b) + 0.05);
                 assert!(ratio >= 4.5, "light={light}, contrast={ratio}");
             }
+        }
+    }
+
+    #[test]
+    fn selected_controls_use_on_primary_text_instead_of_global_override() {
+        for light in [false, true] {
+            let ctx = egui::Context::default();
+            let p = Palette::new(light);
+            p.apply(&ctx, light);
+            let style = ctx.global_style();
+            assert!(style.visuals.override_text_color.is_none());
+            assert_eq!(style.visuals.selection.stroke.color, p.on_primary);
+            assert_eq!(style.visuals.widgets.noninteractive.fg_stroke.color, p.text);
         }
     }
 }

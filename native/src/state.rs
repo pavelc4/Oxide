@@ -13,6 +13,8 @@ pub struct AppState {
     pub error: Option<String>,
     pub message: Option<String>,
     pub shell_history: VecDeque<(String, String)>,
+    pub packages: Vec<String>,
+    pub package_info: Option<crate::device::app::manager::PackageInfo>,
     generation: u64,
     next_id: u64,
     pending: HashMap<Kind, Stamp>,
@@ -41,6 +43,8 @@ impl AppState {
         self.performance = None;
         self.history.clear();
         self.shell_history.clear();
+        self.packages.clear();
+        self.package_info = None;
         self.error = None;
         self.message = None;
         self.pending.retain(|_, stamp| stamp.serial.is_none());
@@ -48,6 +52,10 @@ impl AppState {
 
     pub fn busy(&self, kind: Kind) -> bool {
         self.pending.contains_key(&kind)
+    }
+
+    pub fn invalidate(&mut self, kind: Kind) {
+        self.pending.remove(&kind);
     }
 
     pub fn request(&mut self, command: Command) -> Option<(Stamp, Command)> {
@@ -121,6 +129,8 @@ impl AppState {
                 self.performance = Some(perf);
             }
             Ok(Payload::Message(message)) => self.message = Some(message),
+            Ok(Payload::Packages(packages)) => self.packages = packages,
+            Ok(Payload::PackageInfo(info)) => self.package_info = Some(*info),
             Ok(Payload::Shell { command, output }) => {
                 self.shell_history.push_back((command, output));
                 while self.shell_history.len() > 1
@@ -239,5 +249,28 @@ mod tests {
             result: Err("duplicate".into())
         }));
         assert_eq!(state.error.as_deref(), Some("first"));
+    }
+
+    #[test]
+    fn new_filter_and_device_selection_reject_old_package_results() {
+        let mut state = state();
+        let (old, _) = state
+            .request(Command::Packages(crate::jobs::PackageFilter::All))
+            .unwrap();
+        state.invalidate(Kind::Packages);
+        let (new, _) = state
+            .request(Command::Packages(crate::jobs::PackageFilter::System))
+            .unwrap();
+        assert!(!state.apply(Event {
+            stamp: old,
+            result: Ok(Payload::Packages(vec!["stale".into()]))
+        }));
+        assert!(state.apply(Event {
+            stamp: new,
+            result: Ok(Payload::Packages(vec!["com.fixture".into()]))
+        }));
+        state.select(Some("b".into()));
+        assert!(state.packages.is_empty());
+        assert!(state.package_info.is_none());
     }
 }

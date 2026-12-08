@@ -1,3 +1,4 @@
+use crate::device::shell::{arguments, logcat::shell_cmd};
 use adb_client::ADBDeviceExt;
 use adb_client::server_device::ADBServerDevice;
 
@@ -38,88 +39,56 @@ pub fn get_package_info(
     device: &mut ADBServerDevice,
     package: &str,
 ) -> Result<PackageInfo, String> {
-    let mut path_out = Vec::new();
-    let _ = device.shell_command(&format!("pm path {package}"), Some(&mut path_out), None);
-    let path_str = String::from_utf8_lossy(&path_out);
-
-    let mut dumpsys_out = Vec::new();
-    let _ = device.shell_command(
-        &format!("dumpsys package {package}"),
-        Some(&mut dumpsys_out),
-        None,
-    );
-    let dumpsys_str = String::from_utf8_lossy(&dumpsys_out);
-
-    Ok(parse_dumpsys_package(package, &path_str, &dumpsys_str))
+    arguments::package(package)?;
+    let paths = shell_cmd(device, &format!("pm path {package}"))?;
+    if !paths.lines().any(|line| line.starts_with("package:")) {
+        return Err(format!("Package {package} was not found on the device."));
+    }
+    let details = shell_cmd(device, &format!("dumpsys package {package}"))?;
+    Ok(parse_dumpsys_package(package, &paths, &details))
 }
 
 pub fn start_package_app(device: &mut ADBServerDevice, package: &str) -> Result<(), String> {
-    let mut out = Vec::new();
-
-    // 1. Try resolving main launcher component via cmd package
-    let cmd_resolve = format!("cmd package resolve-activity --brief {package}");
-    if device
-        .shell_command(&cmd_resolve, Some(&mut out), None)
-        .is_ok()
+    arguments::package(package)?;
+    if let Ok(resolved) = shell_cmd(
+        device,
+        &format!("cmd package resolve-activity --brief {package}"),
+    ) && let Some(activity) = resolved.lines().last().map(str::trim)
+        && activity.contains('/')
+        && !activity.contains("No activity found")
+        && let Ok(output) = shell_cmd(
+            device,
+            &format!("am start -n {}", arguments::quote(activity)?),
+        )
+        && !output.contains("Error:")
     {
-        let text = String::from_utf8_lossy(&out);
-        let activity = text.lines().last().map(|l| l.trim()).unwrap_or("");
-
-        if activity.contains('/') && !activity.contains("No activity found") {
-            let mut am_out = Vec::new();
-            let am_cmd = format!("am start -n {activity}");
-            if device
-                .shell_command(&am_cmd, Some(&mut am_out), None)
-                .is_ok()
-            {
-                let am_text = String::from_utf8_lossy(&am_out);
-                if !am_text.contains("Error:") {
-                    return Ok(());
-                }
-            }
-        }
+        return Ok(());
     }
-
-    // 2. Fallback to monkey launcher trigger
-    out.clear();
-    let monkey_cmd = format!("monkey -p {package} -c android.intent.category.LAUNCHER 1");
-    let _ = device.shell_command(&monkey_cmd, Some(&mut out), None);
-    let monkey_text = String::from_utf8_lossy(&out);
-
-    if monkey_text.contains("No activities found") {
-        return Err(format!(
-            "No launchable main activity screen found for package '{package}'"
-        ));
+    let output = shell_cmd(
+        device,
+        &format!("monkey -p {package} -c android.intent.category.LAUNCHER 1"),
+    )?;
+    if !output.contains("Events injected: 1") {
+        return Err(format!("Cannot launch {package}: {}", output.trim()));
     }
-
     Ok(())
 }
 
 pub fn force_stop_package(device: &mut ADBServerDevice, package: &str) -> Result<(), String> {
-    let mut out = Vec::new();
-    device
-        .shell_command(&format!("am force-stop {package}"), Some(&mut out), None)
-        .map_err(|e| format!("force_stop: {e}"))?;
+    arguments::package(package)?;
+    shell_cmd(device, &format!("am force-stop {package}"))?;
     Ok(())
 }
 
 pub fn enable_package(device: &mut ADBServerDevice, package: &str) -> Result<(), String> {
-    let mut out = Vec::new();
-    device
-        .shell_command(&format!("pm enable {package}"), Some(&mut out), None)
-        .map_err(|e| format!("enable: {e}"))?;
+    arguments::package(package)?;
+    shell_cmd(device, &format!("pm enable {package}"))?;
     Ok(())
 }
 
 pub fn disable_package(device: &mut ADBServerDevice, package: &str) -> Result<(), String> {
-    let mut out = Vec::new();
-    device
-        .shell_command(
-            &format!("pm disable-user --user 0 {package}"),
-            Some(&mut out),
-            None,
-        )
-        .map_err(|e| format!("disable: {e}"))?;
+    arguments::package(package)?;
+    shell_cmd(device, &format!("pm disable-user --user 0 {package}"))?;
     Ok(())
 }
 
@@ -137,15 +106,6 @@ pub fn resolve_local_apk_path(apk_path: &str) -> std::path::PathBuf {
     };
 
     if direct.exists() {
-        if direct.is_file() && direct.extension().and_then(|s| s.to_str()) == Some("apk") {
-            let stem = direct.file_stem().unwrap_or_default().to_string_lossy();
-            if let Some(parent) = direct.parent() {
-                let sibling_dir = parent.join(stem.as_ref());
-                if sibling_dir.is_dir() {
-                    return sibling_dir;
-                }
-            }
-        }
         return direct;
     }
 
@@ -176,114 +136,114 @@ pub fn install_apk(
     user: Option<&str>,
 ) -> Result<(), String> {
     let resolved_path = resolve_local_apk_path(apk_path);
-    if !resolved_path.exists() {
-        return Err(format!("APK file not found at local path '{apk_path}'"));
-    }
-
-    let apk_files: Vec<String> = if resolved_path.is_dir() {
-        std::fs::read_dir(&resolved_path)
-            .ok()
-            .into_iter()
-            .flatten()
-            .filter_map(|e| e.ok())
-            .map(|e| e.path())
-            .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("apk"))
-            .map(|p| p.to_string_lossy().to_string())
-            .collect()
-    } else if let Some(parent) = resolved_path.parent() {
-        let siblings: Vec<String> = std::fs::read_dir(parent)
-            .ok()
-            .into_iter()
-            .flatten()
-            .filter_map(|e| e.ok())
-            .map(|e| e.path())
-            .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("apk"))
-            .map(|p| p.to_string_lossy().to_string())
-            .collect();
-        if siblings.len() > 1 {
-            siblings
-        } else {
-            vec![resolved_path.to_string_lossy().to_string()]
-        }
-    } else {
-        vec![resolved_path.to_string_lossy().to_string()]
-    };
-
-    let mut unique_apk_files: Vec<String> = Vec::new();
-    let mut seen_names = std::collections::HashSet::new();
-
-    for file in apk_files {
-        let name = std::path::Path::new(&file)
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_string();
-        if name == "base.apk" || name.ends_with(".apk") {
-            let meta_size = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
-            let key = format!("{name}_{meta_size}");
-            if seen_names.contains(&key) {
-                continue;
-            }
-            if (name.contains(
-                &resolved_path
-                    .file_stem()
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .to_string(),
-            ) || name == "base.apk")
-                && seen_names
-                    .iter()
-                    .any(|k: &String| k.starts_with("base.apk_"))
-            {
-                continue;
-            }
-            seen_names.insert(key);
-            unique_apk_files.push(file);
-        }
-    }
-
-    if unique_apk_files.len() > 1 {
-        let mut remote_paths = Vec::new();
-        for local_file in &unique_apk_files {
-            let file_name = std::path::Path::new(local_file)
-                .file_name()
-                .unwrap_or_default()
-                .to_string_lossy();
-            let remote_tmp = format!("/data/local/tmp/{file_name}");
-            if let Ok(mut file) = std::fs::File::open(local_file) {
-                let _ = crate::device::file::explorer::push_file(device, &mut file, &remote_tmp);
-                remote_paths.push(remote_tmp);
-            }
-        }
-
-        if remote_paths.is_empty() {
-            return Err("Failed to stage split APK files on device".into());
-        }
-
-        let remote_args = remote_paths.join(" ");
-        let mut out = Vec::new();
-        let cmd = format!(
-            "cmd package install -r -g {remote_args} 2>/dev/null || pm install -r -g {remote_args}"
-        );
-        let _ = device.shell_command(&cmd, Some(&mut out), None);
-
-        let _ = device.shell_command(&format!("rm -f {remote_args}"), None, None);
-
-        let text = String::from_utf8_lossy(&out);
-        if text.contains("Success") {
-            Ok(())
-        } else {
-            Err(format!("Split APK installation failed: {}", text.trim()))
-        }
-    } else {
-        device.install(resolved_path.as_path(), user).map_err(|e| {
+    let files = apk_files(&resolved_path)?;
+    if files.len() == 1 {
+        return device.install(&files[0], user).map_err(|e| {
             let err_str = e.to_string();
             if err_str.contains("INSTALL_FAILED_MISSING_SPLIT") {
                 format!("Installation failed: This app requires Split APKs (INSTALL_FAILED_MISSING_SPLIT). Please place all split APK files (base.apk + split_*.apk) in the same folder and select/drag the folder.")
             } else {
                 format!("install: {e}")
             }
-        })
+        });
+    }
+
+    let user_arg = match user {
+        Some(user) => format!(
+            " --user {}",
+            user.parse::<u32>()
+                .map_err(|_| "Invalid Android user ID.")?
+        ),
+        None => String::new(),
+    };
+    let output = shell_cmd(device, &format!("pm install-create -r{user_arg}"))?;
+    let session = install_session(&output)?;
+    let mut remote_paths = Vec::new();
+    let result = (|| {
+        for (index, path) in files.iter().enumerate() {
+            let mut file =
+                std::fs::File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
+            let size = file
+                .metadata()
+                .map_err(|e| format!("APK metadata: {e}"))?
+                .len();
+            let remote = format!("/data/local/tmp/oxide-{session}-{index}.apk");
+            remote_paths.push(remote.clone());
+            crate::device::file::explorer::push_file(device, &mut file, &remote)?;
+            let output = shell_cmd(
+                device,
+                &format!("pm install-write -S {size} {session} split{index} '{remote}'"),
+            )?;
+            install_success(&output)?;
+        }
+        install_success(&shell_cmd(device, &format!("pm install-commit {session}"))?)
+    })();
+    if result.is_err() {
+        let _ = shell_cmd(device, &format!("pm install-abandon {session}"));
+    }
+    let cleanup = if !remote_paths.is_empty() {
+        let paths = remote_paths
+            .iter()
+            .map(|path| format!("'{path}'"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        shell_cmd(device, &format!("rm -f -- {paths}")).map(|_| ())
+    } else {
+        Ok(())
+    };
+    result?;
+    cleanup
+        .map_err(|e| format!("Installation completed, but temporary APK cleanup failed: {e}"))?;
+    Ok(())
+}
+
+fn apk_files(path: &std::path::Path) -> Result<Vec<std::path::PathBuf>, String> {
+    let mut files = if path.is_dir() {
+        let entries = std::fs::read_dir(path).map_err(|e| format!("read APK folder: {e}"))?;
+        let mut files = Vec::new();
+        for entry in entries {
+            let path = entry.map_err(|e| format!("read APK entry: {e}"))?.path();
+            if path.is_file()
+                && path
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("apk"))
+            {
+                files.push(path);
+            }
+        }
+        files
+    } else if path.is_file()
+        && path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("apk"))
+    {
+        vec![path.to_path_buf()]
+    } else {
+        return Err(format!(
+            "Choose an APK file or split-APK folder: {}",
+            path.display()
+        ));
+    };
+    files.sort();
+    if files.is_empty() {
+        return Err("The selected folder contains no APK files.".into());
+    }
+    Ok(files)
+}
+
+fn install_session(output: &str) -> Result<u32, String> {
+    output
+        .strip_prefix("Success: created install session [")
+        .and_then(|s| s.trim().strip_suffix(']'))
+        .and_then(|s| s.parse().ok())
+        .ok_or_else(|| format!("Cannot create install session: {}", output.trim()))
+}
+
+fn install_success(output: &str) -> Result<(), String> {
+    if output.trim() == "Success" || output.trim().starts_with("Success:") {
+        Ok(())
+    } else {
+        Err(format!("Package operation failed: {}", output.trim()))
     }
 }
 
@@ -292,23 +252,15 @@ pub fn uninstall_package(
     package: &str,
     user: Option<&str>,
 ) -> Result<(), String> {
+    arguments::package(package)?;
     device
         .uninstall(package, user)
         .map_err(|e| format!("uninstall: {e}"))
 }
 
 pub fn clear_package(device: &mut ADBServerDevice, package: &str) -> Result<(), String> {
-    let mut out = Vec::new();
-    let cmd = format!("pm clear {package}");
-    device
-        .shell_command(&cmd, Some(&mut out), None)
-        .map_err(|e| format!("clear: {e}"))?;
-    let text = String::from_utf8_lossy(&out);
-    if text.contains("Success") {
-        Ok(())
-    } else {
-        Err(format!("clear: failed to clear {package}"))
-    }
+    arguments::package(package)?;
+    install_success(&shell_cmd(device, &format!("pm clear {package}"))?)
 }
 
 pub fn pull_package_apk(
@@ -316,9 +268,11 @@ pub fn pull_package_apk(
     package: &str,
     destination: &str,
 ) -> Result<String, String> {
-    let mut out = Vec::new();
-    let _ = device.shell_command(&format!("pm path {package}"), Some(&mut out), None);
-    let text = String::from_utf8_lossy(&out);
+    arguments::package(package)?;
+    if destination.trim().is_empty() {
+        return Err("Choose a local export directory.".into());
+    }
+    let text = shell_cmd(device, &format!("pm path {package}"))?;
 
     let paths: Vec<String> = text
         .lines()
@@ -343,7 +297,7 @@ pub fn pull_package_apk(
     };
 
     let app_dir = format!("{target_dir}/{package}");
-    let _ = std::fs::create_dir_all(&app_dir);
+    std::fs::create_dir_all(&app_dir).map_err(|e| format!("create export folder: {e}"))?;
 
     for remote_path in &paths {
         let filename = std::path::Path::new(remote_path)
@@ -514,51 +468,54 @@ Packages:
     }
 
     #[test]
-    fn test_split_apk_deduplication() {
+    fn explicit_apk_file_never_installs_siblings_or_substitutes_a_folder() {
         let temp = tempfile::tempdir().unwrap();
-        let temp_dir = temp.path();
+        let chosen = temp.path().join("chosen.apk");
+        std::fs::write(&chosen, b"fixture").unwrap();
+        std::fs::write(temp.path().join("unrelated.apk"), b"fixture").unwrap();
+        std::fs::create_dir(temp.path().join("chosen")).unwrap();
+        let resolved = resolve_local_apk_path(chosen.to_str().unwrap());
+        assert_eq!(resolved, chosen);
+        assert_eq!(apk_files(&resolved).unwrap(), [chosen]);
+    }
 
-        let base_file = temp_dir.join("base.apk");
-        let split_file = temp_dir.join("split_config.arm64_v8a.apk");
-        let dup_file = temp_dir.join("com.example.app.apk");
+    #[test]
+    fn split_folder_selection_uses_actual_files_and_rejects_empty_input() {
+        let temp = tempfile::tempdir().unwrap();
+        assert!(apk_files(temp.path()).is_err());
+        let base = temp.path().join("base.apk");
+        let split = temp.path().join("split_config.apk");
+        std::fs::write(&split, b"fixture").unwrap();
+        std::fs::write(&base, b"fixture").unwrap();
+        std::fs::write(temp.path().join("notes.txt"), b"fixture").unwrap();
+        std::fs::create_dir(temp.path().join("not-a-file.apk")).unwrap();
+        assert_eq!(apk_files(temp.path()).unwrap(), [base, split]);
+        assert!(apk_files(&temp.path().join("notes.txt")).is_err());
+    }
 
-        let _ = std::fs::write(&base_file, b"APKDATA123");
-        let _ = std::fs::write(&split_file, b"SPLITDATA456");
-        let _ = std::fs::write(&dup_file, b"APKDATA123"); // Same size as base.apk
-
-        let files = vec![
-            base_file.to_string_lossy().to_string(),
-            split_file.to_string_lossy().to_string(),
-            dup_file.to_string_lossy().to_string(),
-        ];
-
-        let mut unique_apk_files: Vec<String> = Vec::new();
-        let mut seen_names = std::collections::HashSet::new();
-
-        for file in files {
-            let name = std::path::Path::new(&file)
-                .file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .to_string();
-            if name == "base.apk" || name.ends_with(".apk") {
-                let meta_size = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
-                let key = format!("{name}_{meta_size}");
-                if seen_names.contains(&key) {
-                    continue;
-                }
-                if (name.contains("com.example.app") || name == "base.apk")
-                    && seen_names
-                        .iter()
-                        .any(|k: &String| k.starts_with("base.apk_"))
-                {
-                    continue;
-                }
-                seen_names.insert(key);
-                unique_apk_files.push(file);
-            }
+    #[test]
+    fn installation_output_must_confirm_session_and_success() {
+        assert_eq!(
+            install_session("Success: created install session [42]\n").unwrap(),
+            42
+        );
+        for output in ["Failure [42]", "Success: created install session [x]", ""] {
+            assert!(install_session(output).is_err());
         }
+        assert!(install_success("Failure [INSTALL_FAILED_INVALID_APK]").is_err());
+        assert!(install_success("Success\n").is_ok());
+    }
 
-        assert_eq!(unique_apk_files.len(), 2);
+    #[test]
+    fn invalid_package_actions_are_rejected_without_contacting_adb() {
+        let mut device = ADBServerDevice::new("fixture".into(), None);
+        assert!(get_package_info(&mut device, "bad; reboot").is_err());
+        assert!(start_package_app(&mut device, "bad; reboot").is_err());
+        assert!(force_stop_package(&mut device, "bad; reboot").is_err());
+        assert!(enable_package(&mut device, "bad; reboot").is_err());
+        assert!(disable_package(&mut device, "bad; reboot").is_err());
+        assert!(clear_package(&mut device, "bad; reboot").is_err());
+        assert!(uninstall_package(&mut device, "bad; reboot", None).is_err());
+        assert!(pull_package_apk(&mut device, "bad; reboot", "/not-used").is_err());
     }
 }

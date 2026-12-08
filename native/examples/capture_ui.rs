@@ -53,21 +53,46 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         battery: None,
     });
     state.select(Some(state.devices[0].serial.clone()));
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(1180.0, 900.0))
-        .with_context_setup(|ctx| {
-            ui::theme::install(ctx);
-            ui::theme::Palette::new(false).apply(ctx, false);
-        })
-        .build_ui_state(
-            |root, (view, state): &mut (View, AppState)| {
-                view.show(root, state);
-            },
-            (View::default(), state),
-        );
-    harness.run();
-    harness
-        .render()?
-        .save(std::path::Path::new(&dir).join("Devices-artwork-fixture.png"))?;
+    state.packages = vec![
+        "com.example.fixture".into(),
+        "com.example.other_fixture".into(),
+    ];
+    for page in [Page::Devices, Page::Apps] {
+        for width in [640.0, 1180.0] {
+            for light in [false, true] {
+                let mut fixture = AppState::default();
+                fixture.devices = state.devices.clone();
+                fixture.select(state.selected.clone());
+                fixture.packages = state.packages.clone();
+                let mut harness = Harness::builder()
+                    .with_size(egui::vec2(width, 1000.0))
+                    .with_context_setup(move |ctx| {
+                        ui::theme::install(ctx);
+                        ui::theme::Palette::new(light).apply(ctx, light);
+                    })
+                    .build_ui_state(
+                        |root, (view, state): &mut (View, AppState)| {
+                            view.show(root, state);
+                        },
+                        (
+                            View {
+                                page,
+                                light,
+                                ..Default::default()
+                            },
+                            fixture,
+                        ),
+                    );
+                harness.run();
+                harness
+                    .render()?
+                    .save(std::path::Path::new(&dir).join(format!(
+                        "{}-fixture-{width}-{}.png",
+                        page.title(),
+                        if light { "light" } else { "dark" }
+                    )))?;
+            }
+        }
+    }
     Ok(())
 }

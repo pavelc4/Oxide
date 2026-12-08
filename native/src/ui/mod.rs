@@ -66,6 +66,8 @@ pub struct View {
     pub light: bool,
     pub devices: pages::devices::DevicesView,
     pub shell: pages::shell::ShellView,
+    pub apps: pages::apps::AppsView,
+    pub confirmation: Option<components::Confirmation>,
 }
 
 impl View {
@@ -102,15 +104,20 @@ impl View {
                 }
             });
         egui::CentralPanel::default().frame(egui::Frame::new().fill(p.background).inner_margin(24)).show(root, |ui| {
+            let narrow = ui.available_width() < 850.0;
             ui.horizontal_wrapped(|ui| {
                 ui.vertical(|ui| {
                     ui.heading(if self.page == Page::Devices { "OXIDE" } else { self.page.title() });
                     ui.label(RichText::new("Android device manager").color(p.muted).size(12.0));
                 });
+                if narrow { ui.end_row(); }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui.button("Refresh devices").clicked() { commands.push(Command::Devices); }
-                    let mut selected = state.selected.clone();
+                    let previous = state.selected.clone();
+                    let mut selected = previous.clone();
                     egui::ComboBox::from_id_salt("device-picker")
+                        .width(220.0)
+                        .truncate()
                         .selected_text(selected.as_deref().unwrap_or("Select device"))
                         .show_ui(ui, |ui| {
                             for device in &state.devices {
@@ -118,6 +125,10 @@ impl View {
                             }
                         }).response.on_hover_text("Selected device");
                     state.select(selected);
+                    if previous != state.selected {
+                        self.apps.reset_device();
+                        self.confirmation = None;
+                    }
                 });
             });
             ui.add_space(18.0);
@@ -144,6 +155,7 @@ impl View {
                         components::card(ui, p, |ui| { ui.heading("Appearance"); ui.checkbox(&mut self.light, "Light theme"); });
                     }
                     Page::Shell => self.shell.show(ui, state, p, &mut commands),
+                    Page::Apps => self.apps.show(ui, state, p, &mut commands, &mut self.confirmation),
                     page => {
                         components::card(ui, p, |ui| {
                             ui.heading(format!("{} migration pending", page.title()));
@@ -153,6 +165,13 @@ impl View {
                 }
             });
         });
+        if let Some(command) = components::confirm(
+            root.ctx(),
+            &mut self.confirmation,
+            state.selected.as_deref(),
+        ) {
+            commands.push(command);
+        }
         commands
     }
 }
