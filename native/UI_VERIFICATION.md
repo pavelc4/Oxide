@@ -59,5 +59,16 @@ Run `cargo run --locked --manifest-path native/Cargo.toml --example capture_ui
 - PASS, direction: the original quick locations and file category labels are
   retained; no new artwork or fabricated device data is used.
 
+## Process checkpoint
+
+- PASS, controls: headless clicks cover row inspection, copy details, filter
+  tabs, refresh, and termination confirmation in both themes. No kill command
+  runs during UI tests; workers re-query PID/name before sending SIGTERM.
+- PASS, honesty: CPU, thread counts, and process state are not fabricated;
+  memory is explicitly labelled RSS or virtual. Regression tests reproduce
+  and fix the legacy PID-as-CPU parser bug.
+- PASS, safety: PID 0/1 termination is rejected before ADB access; device change
+  clears the selection and late results are device-scoped.
+
 Real-device install/export, file transfers, and destructive actions have not been executed.
 Headless command-emission checks do not prove hardware operation success.

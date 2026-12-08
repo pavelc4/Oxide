@@ -68,6 +68,7 @@ pub struct View {
     pub shell: pages::shell::ShellView,
     pub apps: pages::apps::AppsView,
     pub files: pages::files::FilesView,
+    pub process: pages::process::ProcessView,
     pub confirmation: Option<components::Confirmation>,
 }
 
@@ -129,6 +130,7 @@ impl View {
                     if previous != state.selected {
                         self.apps.reset_device();
                         self.files.reset_device();
+                        self.process.reset_device();
                         self.confirmation = None;
                     }
                 });
@@ -159,6 +161,7 @@ impl View {
                     Page::Shell => self.shell.show(ui, state, p, &mut commands),
                     Page::Apps => self.apps.show(ui, state, p, &mut commands, &mut self.confirmation),
                     Page::Files => self.files.show(ui, state, p, &mut commands, &mut self.confirmation),
+                    Page::Process => self.process.show(ui, state, p, &mut commands, &mut self.confirmation),
                     page => {
                         components::card(ui, p, |ui| {
                             ui.heading(format!("{} migration pending", page.title()));

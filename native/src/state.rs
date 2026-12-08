@@ -17,6 +17,7 @@ pub struct AppState {
     pub package_info: Option<crate::device::app::manager::PackageInfo>,
     pub files: Vec<crate::device::file::explorer::FileEntry>,
     pub files_path: Option<String>,
+    pub processes: Vec<crate::device::perf::monitor::ProcessItem>,
     generation: u64,
     next_id: u64,
     pending: HashMap<Kind, Stamp>,
@@ -49,6 +50,7 @@ impl AppState {
         self.package_info = None;
         self.files.clear();
         self.files_path = None;
+        self.processes.clear();
         self.error = None;
         self.message = None;
         self.pending.retain(|_, stamp| stamp.serial.is_none());
@@ -139,6 +141,7 @@ impl AppState {
                 self.files_path = Some(path);
                 self.files = entries;
             }
+            Ok(Payload::Processes(processes)) => self.processes = processes,
             Ok(Payload::Shell { command, output }) => {
                 self.shell_history.push_back((command, output));
                 while self.shell_history.len() > 1

@@ -51,6 +51,7 @@ impl OxideApp {
         match self.view.page {
             ui::Page::Apps => self.dispatch(self.view.apps.refresh_command()),
             ui::Page::Files => self.dispatch(self.view.files.refresh_command()),
+            ui::Page::Process => self.dispatch(Command::Processes),
             _ => (),
         }
     }
@@ -72,6 +73,7 @@ impl eframe::App for OxideApp {
             self.next_performance = now;
             self.view.apps.reset_device();
             self.view.files.reset_device();
+            self.view.process.reset_device();
             self.view.confirmation = None;
             self.refresh_page();
         }

@@ -57,13 +57,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "com.example.fixture".into(),
         "com.example.other_fixture".into(),
     ];
-    for page in [Page::Devices, Page::Apps, Page::Files] {
+    for page in [Page::Devices, Page::Apps, Page::Files, Page::Process] {
         for width in [640.0, 1180.0] {
             for light in [false, true] {
                 let mut fixture = AppState::default();
                 fixture.devices = state.devices.clone();
                 fixture.select(state.selected.clone());
                 fixture.packages = state.packages.clone();
+                fixture.processes = vec![oxide_native::device::perf::monitor::ProcessItem {
+                    pid: 321,
+                    user: "u0_a123".into(),
+                    name: "com.example.fixture".into(),
+                    cpu: 1.0,
+                    mem: "1200 KB RSS".into(),
+                }];
                 fixture.files_path = Some("/sdcard".into());
                 fixture.files = vec![oxide_native::device::file::explorer::FileEntry {
                     name: "fixture.txt".into(),

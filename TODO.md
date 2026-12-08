@@ -66,7 +66,7 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 - [x] Devices: discovery, selection, information, performance, wireless ADB.
 - [x] Apps: filters/search, details, install/export, single/batch actions.
 - [x] Files: navigation, selection/details, transfer, create/rename/delete.
-- [ ] Process: refresh/filter, details, and supported process actions.
+- [x] Process: refresh/filter, details, and supported process actions.
 - [x] Shell: command execution, history, clear/copy output.
 - [ ] Logcat: refresh/pause, filters/search, clear and export.
 - [ ] Audit: opt-in operation history, filtering and explicit clearing.
@@ -134,5 +134,11 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   folder opening. Late folder responses are rejected. Path joining and transfer
   symlink rejection have regression coverage. Narrow/wide captures in both
   themes were inspected; no real device transfers or deletions were executed.
+- Process port: **114 native tests and 81 legacy tests passed**. Regression
+  tests first reproduced PID being parsed as CPU;
+  parsing now follows the actual `ps` header and distinguishes RSS/virtual
+  memory. Process rows/details/filter/refresh and confirmed SIGTERM use the
+  shared workers. Missing CPU/thread/state fields are not invented. PID 0/1
+  are protected and PID/name is checked again immediately before termination.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.

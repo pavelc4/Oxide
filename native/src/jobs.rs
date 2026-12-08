@@ -17,6 +17,8 @@ pub enum Kind {
     Transfer,
     Files,
     FileWork,
+    Processes,
+    ProcessWork,
 }
 
 #[derive(Debug, Clone)]
@@ -52,6 +54,11 @@ pub enum Command {
     Push {
         local: String,
         remote: String,
+    },
+    Processes,
+    TerminateProcess {
+        pid: u32,
+        name: String,
     },
 }
 
@@ -109,6 +116,8 @@ impl Command {
             Self::Files(_) => Kind::Files,
             Self::FileWork(_) => Kind::FileWork,
             Self::Pull { .. } | Self::Push { .. } => Kind::Transfer,
+            Self::Processes => Kind::Processes,
+            Self::TerminateProcess { .. } => Kind::ProcessWork,
             Self::WirelessConnect(_) | Self::WirelessDisconnect(_) | Self::WirelessTcpip(_) => {
                 Kind::Wireless
             }
@@ -150,6 +159,7 @@ pub enum Payload {
         path: String,
         entries: Vec<crate::device::file::explorer::FileEntry>,
     },
+    Processes(Vec<monitor::ProcessItem>),
 }
 
 #[derive(Debug)]
@@ -237,6 +247,28 @@ impl Drop for Jobs {
 fn execute(command: Command, serial: Option<&str>) -> Result<Payload, String> {
     use crate::device::{net::wireless, state::connect_serial};
     match command {
+        Command::Processes => monitor::list_processes_checked(&mut connect_serial(
+            serial.ok_or("No device selected.")?,
+        ))
+        .map(Payload::Processes),
+        Command::TerminateProcess { pid, name } => {
+            if pid <= 1 {
+                return Err("Refusing to terminate PID 0 or init.".into());
+            }
+            let mut device = connect_serial(serial.ok_or("No device selected.")?);
+            if !monitor::list_processes_checked(&mut device)?
+                .iter()
+                .any(|process| process.pid == pid && process.name == name)
+            {
+                return Err(
+                    "The process exited or its PID was reused. Refresh and select it again.".into(),
+                );
+            }
+            crate::device::shell::logcat::shell_cmd(&mut device, &format!("kill -15 {pid}"))?;
+            Ok(Payload::Message(format!(
+                "Sent SIGTERM to {name} ({pid}). Refresh the process list to verify it exited."
+            )))
+        }
         Command::Files(path) => {
             let entries = crate::device::file::explorer::list_files_checked(
                 &mut connect_serial(serial.ok_or("No device selected.")?),
@@ -510,6 +542,22 @@ mod tests {
             .is_err()
         );
         assert_eq!(std::fs::read_to_string(path).unwrap(), "first");
+    }
+
+    #[test]
+    fn process_termination_refuses_init_before_contacting_adb() {
+        for pid in [0, 1] {
+            assert!(
+                execute(
+                    Command::TerminateProcess {
+                        pid,
+                        name: "init".into()
+                    },
+                    Some("fixture")
+                )
+                .is_err()
+            );
+        }
     }
 
     #[test]

@@ -2,4 +2,5 @@
 pub mod apps;
 pub mod devices;
 pub mod files;
+pub mod process;
 pub mod shell;

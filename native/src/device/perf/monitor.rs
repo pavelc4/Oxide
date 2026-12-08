@@ -130,52 +130,65 @@ pub struct ProcessItem {
 }
 
 pub fn list_processes(device: &mut ADBServerDevice) -> Vec<ProcessItem> {
-    let text = shell_read(
+    list_processes_checked(device).unwrap_or_default()
+}
+
+pub fn list_processes_checked(device: &mut ADBServerDevice) -> Result<Vec<ProcessItem>, String> {
+    let text = crate::device::shell::logcat::shell_cmd(
         device,
         "ps -A -o USER,PID,%CPU,VSZ,NAME 2>/dev/null || ps -A 2>/dev/null || ps",
-    )
-    .unwrap_or_default();
-    parse_ps_output(&text)
+    )?;
+    Ok(parse_ps_output(&text))
 }
 
 pub fn parse_ps_output(output: &str) -> Vec<ProcessItem> {
     let mut items = Vec::new();
     let mut lines = output.lines();
 
-    if let Some(header) = lines.next() {
-        if !header.contains("PID") && !header.contains("USER") {
-            if let Some(item) = parse_ps_line(header) {
-                items.push(item);
-            }
-        }
+    let Some(first) = lines.next() else {
+        return items;
+    };
+    let header: Vec<_> = first.split_whitespace().collect();
+    let has_header = header.contains(&"PID") && header.contains(&"USER");
+    let columns: &[&str] = if has_header {
+        &header
+    } else {
+        &["USER", "PID", "%CPU", "VSZ", "NAME"]
+    };
+    if !has_header && let Some(item) = parse_ps_line(first, columns) {
+        items.push(item);
     }
-
-    for line in lines {
-        if let Some(item) = parse_ps_line(line) {
-            items.push(item);
-        }
-    }
+    items.extend(lines.filter_map(|line| parse_ps_line(line, columns)));
 
     items
 }
 
-fn parse_ps_line(line: &str) -> Option<ProcessItem> {
+fn parse_ps_line(line: &str, columns: &[&str]) -> Option<ProcessItem> {
     let parts: Vec<&str> = line.split_whitespace().collect();
-    if parts.len() < 4 {
-        return None;
-    }
-
-    let user = parts[0].to_string();
-    let pid = parts[1].parse::<u32>().ok()?;
-    let name = parts.last()?.to_string();
-    let cpu = parts
-        .iter()
-        .find_map(|p| p.trim_end_matches('%').parse::<f32>().ok())
+    let field = |name: &str| {
+        columns
+            .iter()
+            .position(|column| *column == name)
+            .and_then(|index| parts.get(index))
+            .copied()
+    };
+    let user = field("USER")?.to_owned();
+    let pid = field("PID")?.parse().ok()?;
+    let name = field("NAME")
+        .or_else(|| field("CMD"))
+        .or_else(|| field("COMMAND"))?
+        .to_owned();
+    let cpu = field("%CPU")
+        .or_else(|| field("CPU%"))
+        .and_then(|value| value.trim_end_matches('%').parse().ok())
         .unwrap_or(0.0);
-    let mem = parts
-        .get(3)
-        .map(|s| format!("{} KB", s))
-        .unwrap_or_else(|| "—".into());
+    let mem = if let Some(rss) = field("RSS") {
+        format!("{rss} KB RSS")
+    } else if let Some(vsz) = field("VSZ") {
+        format!("{vsz} KB virtual")
+    } else {
+        "Unavailable".into()
+    };
 
     Some(ProcessItem {
         pid,
@@ -234,5 +247,15 @@ mod tests {
         assert_eq!(procs[0].name, "systemd");
         assert_eq!(procs[1].pid, 120);
         assert_eq!(procs[1].name, "com.android.systemui");
+        assert_eq!(procs[1].cpu, 1.5);
+    }
+
+    #[test]
+    fn fallback_ps_uses_header_positions_instead_of_treating_pid_as_cpu() {
+        let output = "USER PID PPID VSZ RSS WCHAN ADDR S NAME\nu0_a123 321 1 50000 1200 0 0 S com.example.app\n";
+        let processes = parse_ps_output(output);
+        assert_eq!(processes[0].pid, 321);
+        assert_eq!(processes[0].cpu, 0.0);
+        assert_eq!(processes[0].mem, "1200 KB RSS");
     }
 }
