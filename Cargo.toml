@@ -23,7 +23,7 @@ path = "tests/contracts.rs"
 
 [dependencies]
 adb_client = "3.2"
-dirs = "6"
+dirs = "7"
 eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
 egui_extras = { version = "0.38", default-features = false, features = ["svg", "svg_images"] }
 fastboot-protocol = "0.4"
