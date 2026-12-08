@@ -71,7 +71,7 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 - [x] Logcat: refresh/pause, filters/search, clear and export.
 - [x] Audit: opt-in operation history, filtering and explicit clearing.
 - [x] Settings: native persistence, theme/appearance and supported preferences.
-- [ ] Flasher: reproduce the page and distinguish supported backend operations
+- [x] Flasher: reproduce the page and distinguish supported backend operations
       from previously unwired features; never simulate a successful flash.
 
 ### Cutover and verification
@@ -158,5 +158,11 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   outcomes via atomic JSONL replacement; malformed history is not overwritten.
   Tests cover disabled recording, persistence, retention, explicit clear,
   outcome filters, export, and omission of command/output contents.
+- Flasher port: **126 native tests passed**. Four legacy destinations remain;
+  only USB discovery, read-only getvar inspection and local ROM scanning are
+  wired. Async Fastboot reads have a ten-second deadline and run off the UI.
+  Flash/erase/slot changes/OEM/sideload are explicitly unavailable rather than
+  simulated. Plan scanning rejects invalid folders and excludes non-files;
+  native tests do not enumerate USB or perform Fastboot writes.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.

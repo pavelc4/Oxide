@@ -11,9 +11,13 @@ pub struct FastbootDevice {
 }
 
 pub async fn list_devices() -> Vec<FastbootDevice> {
-    let Ok(infos) = nusb::devices().await else {
-        return vec![];
-    };
+    list_devices_checked().await.unwrap_or_default()
+}
+
+pub async fn list_devices_checked() -> Result<Vec<FastbootDevice>, String> {
+    let infos = nusb::devices()
+        .await
+        .map_err(|e| format!("Cannot enumerate Fastboot USB devices: {e}"))?;
     let mut out = Vec::new();
     for info in infos {
         let fb = NusbFastBoot::from_info(&info).await;
@@ -28,7 +32,7 @@ pub async fn list_devices() -> Vec<FastbootDevice> {
             bus_info: format!("{}:{}", info.bus_id(), info.device_address()),
         });
     }
-    out
+    Ok(out)
 }
 
 async fn open(serial: &str) -> Result<NusbFastBoot, String> {

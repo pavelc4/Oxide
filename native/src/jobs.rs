@@ -22,6 +22,9 @@ pub enum Kind {
     Logs,
     Config,
     Audit,
+    FastbootDevices,
+    FastbootVars,
+    FlashPlan,
 }
 
 #[derive(Debug, Clone)]
@@ -68,6 +71,9 @@ pub enum Command {
     SaveConfig(crate::core::config::AppConfig),
     Audit,
     ClearAudit,
+    FastbootDevices,
+    FastbootVars(String),
+    ScanFlashPlan(String),
 }
 
 #[derive(Debug, Clone)]
@@ -129,6 +135,9 @@ impl Command {
             Self::Logs => Kind::Logs,
             Self::LoadConfig | Self::SaveConfig(_) => Kind::Config,
             Self::Audit | Self::ClearAudit => Kind::Audit,
+            Self::FastbootDevices => Kind::FastbootDevices,
+            Self::FastbootVars(_) => Kind::FastbootVars,
+            Self::ScanFlashPlan(_) => Kind::FlashPlan,
             Self::WirelessConnect(_) | Self::WirelessDisconnect(_) | Self::WirelessTcpip(_) => {
                 Kind::Wireless
             }
@@ -146,6 +155,9 @@ impl Command {
                 | Self::SaveConfig(_)
                 | Self::Audit
                 | Self::ClearAudit
+                | Self::FastbootDevices
+                | Self::FastbootVars(_)
+                | Self::ScanFlashPlan(_)
         )
     }
 
@@ -195,6 +207,12 @@ pub enum Payload {
     Logs(Vec<crate::device::shell::logcat::LogEntry>),
     Config(crate::core::config::AppConfig),
     Audit(Vec<crate::audit::log::AuditEntry>),
+    FastbootDevices(Vec<crate::fastboot::flasher::FastbootDevice>),
+    FastbootVars {
+        serial: String,
+        vars: std::collections::BTreeMap<String, String>,
+    },
+    FlashPlan(crate::fastboot::plan::FlashPlan),
 }
 
 #[derive(Debug)]
@@ -237,6 +255,24 @@ impl Jobs {
         }
         let serial = stamp.serial.clone();
         let audit = self.audit.clone();
+        if matches!(command, Command::FastbootDevices | Command::FastbootVars(_)) {
+            let handle = self
+                .runtime
+                .as_ref()
+                .ok_or("Device workers have stopped.")?
+                .handle()
+                .clone();
+            return self.spawn(stamp, move || handle.block_on(async move {
+                let result = tokio::time::timeout(Duration::from_secs(10), async {
+                    match command {
+                        Command::FastbootDevices => crate::fastboot::flasher::list_devices_checked().await.map(Payload::FastbootDevices),
+                        Command::FastbootVars(serial) => { let vars = crate::fastboot::flasher::get_all_vars(&serial).await?; Ok(Payload::FastbootVars { serial, vars: vars.into_iter().collect() }) }
+                        _ => Err("Unsupported Fastboot read request.".into()),
+                    }
+                }).await;
+                result.unwrap_or_else(|_| Err("Fastboot read timed out after 10 seconds. Check USB permissions and the device state.".into()))
+            }));
+        }
         self.spawn(stamp, move || {
             execute_audited(command, serial.as_deref(), &audit)
         })
@@ -348,6 +384,12 @@ fn execute_audited(
 fn execute(command: Command, serial: Option<&str>) -> Result<Payload, String> {
     use crate::device::{net::wireless, state::connect_serial};
     match command {
+        Command::FastbootDevices | Command::FastbootVars(_) => {
+            Err("Fastboot reads require the device worker runtime.".into())
+        }
+        Command::ScanFlashPlan(folder) => {
+            crate::fastboot::plan::scan_folder_checked(&folder).map(Payload::FlashPlan)
+        }
         Command::Audit | Command::ClearAudit => Err("Audit storage is not initialized.".into()),
         Command::LoadConfig => crate::core::config::AppConfig::load()
             .map(Payload::Config)

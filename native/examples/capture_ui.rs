@@ -66,6 +66,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Page::Logcat,
         Page::Audit,
         Page::Settings,
+        Page::Flasher,
     ] {
         for width in [640.0, 1180.0] {
             for light in [false, true] {
@@ -73,6 +74,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 fixture.devices = state.devices.clone();
                 fixture.select(state.selected.clone());
                 fixture.packages = state.packages.clone();
+                fixture.flash_plan = Some(oxide_native::fastboot::plan::FlashPlan {
+                    folder: "/fixture/rom".into(),
+                    entries: vec![oxide_native::fastboot::plan::FlashEntry {
+                        partition: "boot".into(),
+                        file_name: "boot.img".into(),
+                        size: 12,
+                    }],
+                    total_size: 12,
+                });
                 fixture.config = Some(oxide_native::core::config::AppConfig {
                     theme: Some(if light { "light" } else { "dark" }.into()),
                     ..Default::default()

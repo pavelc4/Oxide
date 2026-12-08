@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::path::Path;
 
 #[derive(Debug, Clone)]
@@ -29,52 +28,57 @@ fn partition_name(file: &str) -> Option<&str> {
 }
 
 pub fn scan_folder(path: &str) -> FlashPlan {
+    scan_folder_checked(path).unwrap_or_else(|_| FlashPlan {
+        folder: path.into(),
+        entries: vec![],
+        total_size: 0,
+    })
+}
+
+pub fn scan_folder_checked(path: &str) -> Result<FlashPlan, String> {
     let mut entries = Vec::new();
     let dir = Path::new(path);
     if !dir.is_dir() {
-        return FlashPlan {
-            folder: path.into(),
-            entries,
-            total_size: 0,
-        };
+        return Err(format!(
+            "ROM folder does not exist or is not a directory: {path}"
+        ));
     }
 
-    let mut seen = HashMap::new();
-    if let Ok(rd) = std::fs::read_dir(dir) {
-        for entry in rd.flatten() {
-            let p = entry.path();
-            if p.extension().and_then(|e| e.to_str()) != Some("img") {
-                continue;
-            }
-            let file_name = p
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("")
-                .to_string();
-            let meta = std::fs::metadata(&p).ok();
-            let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+    let rd = std::fs::read_dir(dir).map_err(|e| format!("Read ROM folder: {e}"))?;
+    for entry in rd {
+        let entry = entry.map_err(|e| format!("Read ROM entry: {e}"))?;
+        let p = entry.path();
+        if p.extension().and_then(|e| e.to_str()) != Some("img")
+            || !entry.file_type().map_err(|e| e.to_string())?.is_file()
+        {
+            continue;
+        }
+        let file_name = p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        let size = entry
+            .metadata()
+            .map_err(|e| format!("Read image metadata: {e}"))?
+            .len();
 
-            if let Some(part) = partition_name(&file_name) {
-                let key = part.to_string();
-                if !seen.contains_key(&key) {
-                    seen.insert(key, entries.len());
-                    entries.push(FlashEntry {
-                        partition: part.to_string(),
-                        file_name,
-                        size,
-                    });
-                }
-            }
+        if let Some(part) = partition_name(&file_name) {
+            entries.push(FlashEntry {
+                partition: part.to_string(),
+                file_name,
+                size,
+            });
         }
     }
 
     entries.sort_by(|a, b| a.partition.cmp(&b.partition));
     let total_size = entries.iter().map(|e| e.size).sum();
-    FlashPlan {
+    Ok(FlashPlan {
         folder: path.into(),
         entries,
         total_size,
-    }
+    })
 }
 
 #[cfg(test)]
@@ -106,6 +110,7 @@ mod tests {
         let plan = scan_folder("/nonexistent/path");
         assert!(plan.entries.is_empty());
         assert_eq!(plan.total_size, 0);
+        assert!(scan_folder_checked("/nonexistent/path").is_err());
     }
 
     #[test]
@@ -118,5 +123,17 @@ mod tests {
         let names: Vec<&str> = plan.entries.iter().map(|e| e.partition.as_str()).collect();
         assert_eq!(names, ["boot", "vendor"]);
         assert_eq!(plan.total_size, 8);
+    }
+
+    #[test]
+    fn scan_plan_ignores_directories_disguised_as_images() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("boot.img")).unwrap();
+        assert!(
+            scan_folder_checked(dir.path().to_str().unwrap())
+                .unwrap()
+                .entries
+                .is_empty()
+        );
     }
 }

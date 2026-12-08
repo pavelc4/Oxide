@@ -106,5 +106,15 @@ Run `cargo run --locked --manifest-path native/Cargo.toml --example capture_ui
 - PASS, data honesty: only actual completed worker outcomes are recorded;
   unavailable legacy severity/duration fields are not invented.
 
+## Flasher checkpoint
+
+- PASS, controls: headless clicks verify four tabs, device discovery, variable
+  reads, and folder scan command emission. Local ROM fixtures verify partition
+  names/sizes without device access. USB reads are bounded by a deadline.
+- PASS, scope/honesty: flash, erase, boot-slot writes, OEM/lock commands and
+  sideload remain explicitly unavailable. No progress or success is invented.
+- PASS, states: disconnected/discovery/loading/empty-plan and variable-read
+  states are visible; errors use the shared dismissible error surface.
+
 Real-device install/export, file transfers, and destructive actions have not been executed.
 Headless command-emission checks do not prove hardware operation success.

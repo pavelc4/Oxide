@@ -72,6 +72,7 @@ pub struct View {
     pub logcat: pages::logcat::LogcatView,
     pub settings: pages::settings::SettingsView,
     pub audit: pages::audit::AuditView,
+    pub flasher: pages::flasher::FlasherView,
     pub confirmation: Option<components::Confirmation>,
 }
 
@@ -116,74 +117,104 @@ impl View {
                     }
                 }
             });
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(p.background).inner_margin(24)).show(root, |ui| {
-            let narrow = ui.available_width() < 850.0;
-            ui.horizontal_wrapped(|ui| {
-                ui.vertical(|ui| {
-                    ui.heading(if self.page == Page::Devices { "OXIDE" } else { self.page.title() });
-                    ui.label(RichText::new("Android device manager").color(p.muted).size(12.0));
-                });
-                if narrow { ui.end_row(); }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.button("Refresh devices").clicked() { commands.push(Command::Devices); }
-                    let previous = state.selected.clone();
-                    let mut selected = previous.clone();
-                    egui::ComboBox::from_id_salt("device-picker")
-                        .width(220.0)
-                        .truncate()
-                        .selected_text(selected.as_deref().unwrap_or("Select device"))
-                        .show_ui(ui, |ui| {
-                            for device in &state.devices {
-                                ui.selectable_value(&mut selected, Some(device.serial.clone()), &device.serial);
-                            }
-                        }).response.on_hover_text("Selected device");
-                    state.select(selected);
-                    if previous != state.selected {
-                        self.apps.reset_device();
-                        self.files.reset_device();
-                        self.process.reset_device();
-                        self.confirmation = None;
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(p.background).inner_margin(24))
+            .show(root, |ui| {
+                let narrow = ui.available_width() < 850.0;
+                ui.horizontal_wrapped(|ui| {
+                    ui.vertical(|ui| {
+                        ui.heading(if self.page == Page::Devices {
+                            "OXIDE"
+                        } else {
+                            self.page.title()
+                        });
+                        ui.label(
+                            RichText::new("Android device manager")
+                                .color(p.muted)
+                                .size(12.0),
+                        );
+                    });
+                    if narrow {
+                        ui.end_row();
                     }
-                });
-            });
-            ui.add_space(18.0);
-            if let Some(error) = state.error.clone() {
-                components::card(ui, p, |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.colored_label(p.error, error);
-                        if ui.button("Dismiss error").clicked() { state.error = None; }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("Refresh devices").clicked() {
+                            commands.push(Command::Devices);
+                        }
+                        let previous = state.selected.clone();
+                        let mut selected = previous.clone();
+                        egui::ComboBox::from_id_salt("device-picker")
+                            .width(220.0)
+                            .truncate()
+                            .selected_text(selected.as_deref().unwrap_or("Select device"))
+                            .show_ui(ui, |ui| {
+                                for device in &state.devices {
+                                    ui.selectable_value(
+                                        &mut selected,
+                                        Some(device.serial.clone()),
+                                        &device.serial,
+                                    );
+                                }
+                            })
+                            .response
+                            .on_hover_text("Selected device");
+                        state.select(selected);
+                        if previous != state.selected {
+                            self.apps.reset_device();
+                            self.files.reset_device();
+                            self.process.reset_device();
+                            self.confirmation = None;
+                        }
                     });
                 });
-            }
-            if let Some(message) = state.message.clone() {
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(message);
-                    if ui.button("Dismiss message").clicked() { state.message = None; }
-                });
-            }
-            egui::ScrollArea::vertical().id_salt(("page", self.page.title())).show(ui, |ui| {
-                match self.page {
-                    Page::Devices => {
-                        self.devices.show(ui, state, p, &mut self.page, &mut commands);
-                    }
-                    Page::Settings => {
-                        self.settings.show(ui, state, &mut self.light, p, &mut commands);
-                    }
-                    Page::Shell => self.shell.show(ui, state, p, &mut commands),
-                    Page::Apps => self.apps.show(ui, state, p, &mut commands, &mut self.confirmation),
-                    Page::Files => self.files.show(ui, state, p, &mut commands, &mut self.confirmation),
-                    Page::Process => self.process.show(ui, state, p, &mut commands, &mut self.confirmation),
-                    Page::Logcat => self.logcat.show(ui, state, p, &mut commands),
-                    Page::Audit => self.audit.show(ui, state, p, &mut commands),
-                    page => {
-                        components::card(ui, p, |ui| {
-                            ui.heading(format!("{} migration pending", page.title()));
-                            ui.label("This screen has not been ported yet. The existing Tauri screen remains the reference; no device action is simulated here.");
+                ui.add_space(18.0);
+                if let Some(error) = state.error.clone() {
+                    components::card(ui, p, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.colored_label(p.error, error);
+                            if ui.button("Dismiss error").clicked() {
+                                state.error = None;
+                            }
                         });
-                    }
+                    });
                 }
+                if let Some(message) = state.message.clone() {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(message);
+                        if ui.button("Dismiss message").clicked() {
+                            state.message = None;
+                        }
+                    });
+                }
+                egui::ScrollArea::vertical()
+                    .id_salt(("page", self.page.title()))
+                    .show(ui, |ui| match self.page {
+                        Page::Devices => {
+                            self.devices
+                                .show(ui, state, p, &mut self.page, &mut commands);
+                        }
+                        Page::Settings => {
+                            self.settings
+                                .show(ui, state, &mut self.light, p, &mut commands);
+                        }
+                        Page::Shell => self.shell.show(ui, state, p, &mut commands),
+                        Page::Apps => {
+                            self.apps
+                                .show(ui, state, p, &mut commands, &mut self.confirmation)
+                        }
+                        Page::Files => {
+                            self.files
+                                .show(ui, state, p, &mut commands, &mut self.confirmation)
+                        }
+                        Page::Process => {
+                            self.process
+                                .show(ui, state, p, &mut commands, &mut self.confirmation)
+                        }
+                        Page::Logcat => self.logcat.show(ui, state, p, &mut commands),
+                        Page::Audit => self.audit.show(ui, state, p, &mut commands),
+                        Page::Flasher => self.flasher.show(ui, state, p, &mut commands),
+                    });
             });
-        });
         if let Some(command) = components::confirm(
             root.ctx(),
             &mut self.confirmation,

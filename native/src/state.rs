@@ -22,6 +22,9 @@ pub struct AppState {
     pub config: Option<crate::core::config::AppConfig>,
     pub config_revision: u64,
     pub audit: Vec<crate::audit::log::AuditEntry>,
+    pub fastboot_devices: Vec<crate::fastboot::flasher::FastbootDevice>,
+    pub fastboot_vars: Option<(String, std::collections::BTreeMap<String, String>)>,
+    pub flash_plan: Option<crate::fastboot::plan::FlashPlan>,
     generation: u64,
     next_id: u64,
     pending: HashMap<Kind, Stamp>,
@@ -103,6 +106,12 @@ impl AppState {
             return false;
         }
         match event.result {
+            Ok(Payload::FastbootDevices(devices)) => {
+                self.fastboot_devices = devices;
+                self.fastboot_vars = None;
+            }
+            Ok(Payload::FastbootVars { serial, vars }) => self.fastboot_vars = Some((serial, vars)),
+            Ok(Payload::FlashPlan(plan)) => self.flash_plan = Some(plan),
             Ok(Payload::Config(config)) => {
                 self.config = Some(config);
                 self.config_revision += 1;
