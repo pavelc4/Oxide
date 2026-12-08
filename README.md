@@ -36,7 +36,7 @@ Oxide connects to the local ADB server at `127.0.0.1:5037`; start it separately 
 
 ## Tests
 
-Unit tests are stored under `native/tests/unit/`. Public integration contracts are in `native/tests/contracts.rs`.
+Unit tests are stored under `tests/unit/`. Public integration contracts are in `tests/contracts.rs`.
 
 ```sh
 cargo test --locked --tests
@@ -44,7 +44,7 @@ cargo fmt --all -- --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
 ```
 
-Oxide is fully native: there is no Svelte, Tauri, WebView, Bun, or Node.js source in the repository. The original device artwork, shape references, and icon assets are preserved under `native/assets/`; the executable embeds the icons from there.
+Oxide is fully native: there is no Svelte, Tauri, WebView, Bun, or Node.js source in the repository. The original device artwork, shape references, and icon assets are preserved under `assets/`; the executable embeds the icons from there. UI verification notes live in `doc/`.
 
 ## Supported Platforms
 - Linux: native build verified

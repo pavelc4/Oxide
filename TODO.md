@@ -18,14 +18,15 @@ web stack has been removed; the native application is the only source tree.
   ```
 
 - Never push. `AGENTS.md` is intentionally local: never stage or force-add it.
-- Do not delete or overwrite existing assets, including `native/assets/device.svg`,
-  `native/assets/icons/`, and the existing shape references. Removing the old
+- Do not delete or overwrite existing assets, including `assets/device.svg`,
+  `assets/icons/`, and the existing shape references. Removing the old
   runtime does not authorize removing its assets.
 
 ## Architecture
 
 - One Rust package in the repository root, not a multi-crate workspace. Its
-  application source remains organized under `native/src/`.
+  application source lives under `src/`, assets under `assets/`, tests under
+  `tests/`, and UI verification notes under `doc/`.
 - `app.rs` owns application state and navigation; `ui/` renders it and produces
   typed commands. Page-specific filters, selection, and scroll state live with
   their pages.
@@ -35,8 +36,8 @@ web stack has been removed; the native application is the only source tree.
   long transfer.
 - Reuse `device/`, `fastboot/`, `core/`, `audit/`, and `setup/` logic without a
   dependency on Tauri or JavaScript.
-- Keep native unit tests in `native/tests/unit/` and public contract tests in
-  `native/tests/`; source files should only point to their test modules.
+- Keep native unit tests in `tests/unit/` and public contract tests in
+  `tests/`; source files should only point to their test modules.
 - Keep saved Rust configuration compatible. Browser `localStorage` preferences
   need explicit native equivalents; importing old WebView storage is not
   automatic.
@@ -92,7 +93,7 @@ web stack has been removed; the native application is the only source tree.
 
 ### Test and module cleanup
 
-- [x] Move unit-test implementations to `native/tests/unit/` while retaining
+- [x] Move unit-test implementations to `tests/unit/` while retaining
       private access through test-only child modules.
 - [x] Split worker command execution and File Explorer detail controls out of
       their large source files.
@@ -101,7 +102,9 @@ web stack has been removed; the native application is the only source tree.
       file to the repository root while preserving all original icon assets.
 - [x] Remove the Svelte/Vite/Bun/Node.js web tree, configuration, lockfile, and
       package manifest; relocate the device artwork and shape references into
-      `native/assets/` without changing their contents.
+      `assets/` without changing their contents.
+- [x] Rename the application directory to `src/`, move tests to `tests/`, and
+      move UI verification notes to `doc/`.
 
 ## Validation record
 
@@ -109,7 +112,7 @@ web stack has been removed; the native application is the only source tree.
   with fresh `XDG_DATA_HOME` and `TMPDIR`: **68 passed, 0 failed, 0 ignored**.
   Existing warnings remain. The device-list smoke test started the local ADB
   daemon through `adb_client`; native unit tests must avoid that side effect.
-- Backend extraction: shared modules now live in `native/src/`; the old Tauri
+- Backend extraction: shared modules now live in `src/`; the old Tauri
   entrypoint references those same sources rather than maintaining a duplicate.
   Both `cargo test --manifest-path native/Cargo.toml --lib` and
   `cargo test --manifest-path src-tauri/Cargo.toml --lib` passed **70 tests**.
@@ -184,15 +187,15 @@ web stack has been removed; the native application is the only source tree.
   native tests do not enumerate USB or perform Fastboot writes.
 - Test/module cleanup: the then-current manifest-based `cargo fmt`, Clippy, and
   `cargo test --tests` checks passed. The suite contains **126 unit tests and 2
-  integration contract tests**. Unit tests now live in `native/tests/unit/`;
+  integration contract tests**. Unit tests now live in `tests/unit/`;
   worker execution and file details are separate modules. No native Rust source
   file exceeds 500 lines. The native application has no Tauri dependency. Linux
   build/launch was checked; hardware operations and other desktop platforms
   remain untested.
 - Native cutover: the root `Cargo.toml` points to the maintained source in
-  `native/src/`; `Cargo.lock` is at the root. The Tauri Rust runtime, build
+  `src/`; `Cargo.lock` is at the root. The Tauri Rust runtime, build
   configuration, and CLI command were removed, and the original icon files were
-  moved byte-for-byte to `native/assets/icons/`.
+  moved byte-for-byte to `assets/icons/`.
 - Root manifest cutover: `cargo test --locked --tests` passed **126 unit tests
   and 2 contract tests**; `cargo build --locked`, `cargo clippy --locked
   --all-targets --all-features -- -D warnings`, and `cargo fmt --all --
@@ -201,12 +204,17 @@ web stack has been removed; the native application is the only source tree.
   launch check. All six relocated icon files are byte-identical; other tracked
   art/font assets are unchanged.
 - Full native cleanup: the Svelte, Vite, Bun, Node.js, and Tauri source and
-  configuration trees were removed. `native/assets/device.svg` and
-  `native/assets/shapes/` are byte-identical copies of the former artwork and
+  configuration trees were removed. `assets/device.svg` and
+  `assets/shapes/` are byte-identical copies of the former artwork and
   reference sources. The root `Cargo.toml` remains the only build manifest.
 - Editorial palette: ink/paper neutrals replace the warm accent, cards use a
   thin outline, corners are medium, and the accent presets are Ink/Graphite/
   Silver/Paper. `cargo test --locked --tests` passed **127 unit tests and 2
   contract tests**; formatting and Clippy are clean.
+- Repository layout: application source is under `src/`, assets under `assets/`,
+  unit and contract tests under `tests/`, and UI verification notes under
+  `doc/`. `cargo test --locked --tests` passed **127 unit tests and 2 contract
+  tests** after the move; formatting, Clippy, build, and capture rendering are
+  clean.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.
