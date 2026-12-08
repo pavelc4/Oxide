@@ -21,9 +21,21 @@ pub fn list_files_checked(
     device: &mut ADBServerDevice,
     path: &str,
 ) -> Result<Vec<FileEntry>, String> {
+    if !path.starts_with('/')
+        || path.contains('\0')
+        || path.split('/').any(|part| part == "." || part == "..")
+    {
+        return Err("Choose an absolute device directory without '.' or '..' components.".into());
+    }
     device
         .list(path)
-        .map(|items| items.into_iter().map(convert_entry).collect())
+        .map(|items| {
+            items
+                .into_iter()
+                .map(convert_entry)
+                .filter(|entry| entry.name != "." && entry.name != "..")
+                .collect()
+        })
         .map_err(|e| format!("Cannot list {path}: {e}"))
 }
 
@@ -38,6 +50,9 @@ pub fn pull_file(
 }
 
 pub fn pull_item(device: &mut ADBServerDevice, remote: &str, local: &str) -> Result<(), String> {
+    if std::fs::symlink_metadata(local).is_ok_and(|m| m.file_type().is_symlink()) {
+        return Err("Refusing to pull into a local symbolic link.".into());
+    }
     if let Some(parent) = std::path::Path::new(local).parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("mkdir {}: {e}", parent.display()))?;
     }
@@ -45,7 +60,11 @@ pub fn pull_item(device: &mut ADBServerDevice, remote: &str, local: &str) -> Res
     let metadata = device
         .stat(&remote)
         .map_err(|e| format!("stat {remote}: {e}"))?;
-    if metadata.file_perm & 0o170000 != 0o040000 {
+    let kind = metadata.file_perm & 0o170000;
+    if kind != 0o040000 && kind != 0o100000 {
+        return Err("Only regular files and directories can be pulled; symbolic links and special files are not followed.".into());
+    }
+    if kind == 0o100000 {
         let mut file = std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -81,9 +100,12 @@ pub fn push_file(
 }
 
 pub fn push_item(device: &mut ADBServerDevice, local: &str, remote: &str) -> Result<(), String> {
+    arguments::mutable_path(remote)?;
     let path = std::path::Path::new(local);
-    if !path.exists() {
-        return Err(format!("local path '{local}' does not exist"));
+    let metadata =
+        std::fs::symlink_metadata(path).map_err(|e| format!("local path '{local}': {e}"))?;
+    if !metadata.is_dir() && !metadata.is_file() {
+        return Err("Only regular files and directories can be pushed; symbolic links and special files are not followed.".into());
     }
 
     if path.is_dir() {
@@ -98,13 +120,7 @@ pub fn push_item(device: &mut ADBServerDevice, local: &str, remote: &str) -> Res
                 .to_string_lossy();
             let child_remote = format!("{}/{}", remote.trim_end_matches('/'), file_name);
 
-            if child_local.is_dir() {
-                push_item(device, &child_local.to_string_lossy(), &child_remote)?;
-            } else {
-                let mut file = std::fs::File::open(&child_local)
-                    .map_err(|e| format!("open {}: {e}", child_local.display()))?;
-                push_file(device, &mut file, &child_remote)?;
-            }
+            push_item(device, &child_local.to_string_lossy(), &child_remote)?;
         }
         Ok(())
     } else {
@@ -127,7 +143,12 @@ pub fn create_dir(device: &mut ADBServerDevice, path: &str) -> Result<(), String
 
 pub fn rename(device: &mut ADBServerDevice, src: &str, dst: &str) -> Result<(), String> {
     let (src, dst) = (arguments::mutable_path(src)?, arguments::mutable_path(dst)?);
-    shell_cmd(device, &format!("mv -- {src} {dst}"))?;
+    shell_cmd(
+        device,
+        &format!(
+            "if [ -e {dst} ] || [ -L {dst} ]; then echo 'Destination already exists' >&2; exit 1; fi; mv -- {src} {dst}"
+        ),
+    )?;
     Ok(())
 }
 
@@ -168,6 +189,21 @@ mod tests {
         assert!(delete_file(&mut device, "/").is_err());
         assert!(rename(&mut device, "/sdcard/..", "/other").is_err());
         assert!(create_dir(&mut device, "relative").is_err());
+        assert!(list_files_checked(&mut device, "/sdcard/..").is_err());
+        assert!(push_item(&mut device, "/not-used", "/").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn transfer_refuses_symbolic_links_before_contacting_device() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("target");
+        let link = dir.path().join("link");
+        std::fs::create_dir(&target).unwrap();
+        std::os::unix::fs::symlink(target, &link).unwrap();
+        let mut device = ADBServerDevice::new("fixture".into(), None);
+        assert!(push_item(&mut device, link.to_str().unwrap(), "/sdcard/link").is_err());
+        assert!(pull_item(&mut device, "/sdcard/file", link.to_str().unwrap()).is_err());
     }
 
     #[test]

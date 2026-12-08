@@ -42,5 +42,22 @@ ENERGY 2 / RHYTHM 2 / MOTION 1, following the existing Oxide UI.
 Run `cargo run --locked --manifest-path native/Cargo.toml --example capture_ui
 -- /tmp/opencode/oxide-ui` for reproducible renders without device operations.
 
-Real-device install/export and destructive actions have not been executed.
+## Files checkpoint
+
+- PASS, controls: headless clicks verify file properties, copy-path command,
+  select-visible/clear, grid/list toggles, folder refresh/quick access, confirmed
+  create/rename/delete/upload, and background download commands.
+- PASS, keyboard: Enter selects a folder and the explicit Open control navigates
+  into it, so folder access does not require double-clicking.
+- PASS, data integrity: parent/root mutations and path traversal are rejected;
+  transfers reject symbolic links and special files, and rename rejects an
+  existing target. Unit fixtures do not call a live ADB service.
+- PASS, states/responsiveness: loading/no-device/empty text and shared errors
+  remain available. Folder identity tests reject stale responses. Captures at
+  640/1180 points in dark/light themes were inspected; Quick Access collapses
+  at narrow sizes and content remains vertically scrollable.
+- PASS, direction: the original quick locations and file category labels are
+  retained; no new artwork or fabricated device data is used.
+
+Real-device install/export, file transfers, and destructive actions have not been executed.
 Headless command-emission checks do not prove hardware operation success.

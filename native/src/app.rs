@@ -43,6 +43,17 @@ impl OxideApp {
             });
         }
     }
+
+    fn refresh_page(&mut self) {
+        if self.state.selected.is_none() {
+            return;
+        }
+        match self.view.page {
+            ui::Page::Apps => self.dispatch(self.view.apps.refresh_command()),
+            ui::Page::Files => self.dispatch(self.view.files.refresh_command()),
+            _ => (),
+        }
+    }
 }
 
 impl eframe::App for OxideApp {
@@ -60,16 +71,13 @@ impl eframe::App for OxideApp {
             self.next_info = now;
             self.next_performance = now;
             self.view.apps.reset_device();
+            self.view.files.reset_device();
             self.view.confirmation = None;
-            if self.view.page == ui::Page::Apps && self.state.selected.is_some() {
-                self.dispatch(self.view.apps.refresh_command());
-            }
+            self.refresh_page();
         }
         if self.active_page != self.view.page {
             self.active_page = self.view.page;
-            if self.active_page == ui::Page::Apps && self.state.selected.is_some() {
-                self.dispatch(self.view.apps.refresh_command());
-            }
+            self.refresh_page();
         }
         if self.state.selected.is_some() && self.view.page == ui::Page::Devices {
             if now >= self.next_info {

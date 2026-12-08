@@ -15,6 +15,8 @@ pub struct AppState {
     pub shell_history: VecDeque<(String, String)>,
     pub packages: Vec<String>,
     pub package_info: Option<crate::device::app::manager::PackageInfo>,
+    pub files: Vec<crate::device::file::explorer::FileEntry>,
+    pub files_path: Option<String>,
     generation: u64,
     next_id: u64,
     pending: HashMap<Kind, Stamp>,
@@ -45,6 +47,8 @@ impl AppState {
         self.shell_history.clear();
         self.packages.clear();
         self.package_info = None;
+        self.files.clear();
+        self.files_path = None;
         self.error = None;
         self.message = None;
         self.pending.retain(|_, stamp| stamp.serial.is_none());
@@ -131,6 +135,10 @@ impl AppState {
             Ok(Payload::Message(message)) => self.message = Some(message),
             Ok(Payload::Packages(packages)) => self.packages = packages,
             Ok(Payload::PackageInfo(info)) => self.package_info = Some(*info),
+            Ok(Payload::Files { path, entries }) => {
+                self.files_path = Some(path);
+                self.files = entries;
+            }
             Ok(Payload::Shell { command, output }) => {
                 self.shell_history.push_back((command, output));
                 while self.shell_history.len() > 1
@@ -272,5 +280,32 @@ mod tests {
         state.select(Some("b".into()));
         assert!(state.packages.is_empty());
         assert!(state.package_info.is_none());
+    }
+
+    #[test]
+    fn late_directory_result_cannot_replace_new_folder_or_device() {
+        let mut state = state();
+        let (old, _) = state.request(Command::Files("/sdcard".into())).unwrap();
+        state.invalidate(Kind::Files);
+        let (new, _) = state
+            .request(Command::Files("/sdcard/Download".into()))
+            .unwrap();
+        assert!(!state.apply(Event {
+            stamp: old,
+            result: Ok(Payload::Files {
+                path: "/sdcard".into(),
+                entries: vec![]
+            })
+        }));
+        assert!(state.apply(Event {
+            stamp: new,
+            result: Ok(Payload::Files {
+                path: "/sdcard/Download".into(),
+                entries: vec![]
+            })
+        }));
+        assert_eq!(state.files_path.as_deref(), Some("/sdcard/Download"));
+        state.select(Some("b".into()));
+        assert!(state.files_path.is_none());
     }
 }

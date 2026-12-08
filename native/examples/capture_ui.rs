@@ -57,13 +57,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "com.example.fixture".into(),
         "com.example.other_fixture".into(),
     ];
-    for page in [Page::Devices, Page::Apps] {
+    for page in [Page::Devices, Page::Apps, Page::Files] {
         for width in [640.0, 1180.0] {
             for light in [false, true] {
                 let mut fixture = AppState::default();
                 fixture.devices = state.devices.clone();
                 fixture.select(state.selected.clone());
                 fixture.packages = state.packages.clone();
+                fixture.files_path = Some("/sdcard".into());
+                fixture.files = vec![oxide_native::device::file::explorer::FileEntry {
+                    name: "fixture.txt".into(),
+                    is_dir: false,
+                    size: 12,
+                    permissions: "100644".into(),
+                    modified: 1,
+                }];
                 let mut harness = Harness::builder()
                     .with_size(egui::vec2(width, 1000.0))
                     .with_context_setup(move |ctx| {

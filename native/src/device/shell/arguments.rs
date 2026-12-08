@@ -28,6 +28,20 @@ pub fn mutable_path(value: &str) -> Result<String, String> {
     quote(value)
 }
 
+pub fn child_path(parent: &str, name: &str) -> Result<String, String> {
+    if !parent.starts_with('/')
+        || parent.split('/').any(|part| part == "." || part == "..")
+        || name.is_empty()
+        || name == "."
+        || name == ".."
+        || name.contains(['/', '\\', '\0'])
+        || parent.contains('\0')
+    {
+        return Err("Choose a single filename and an absolute device folder without '.' or '..' components.".into());
+    }
+    Ok(format!("{}/{}", parent.trim_end_matches('/'), name))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -52,5 +66,25 @@ mod tests {
             assert!(mutable_path(path).is_err(), "{path}");
         }
         assert!(mutable_path("/sdcard/My files/a.txt").is_ok());
+    }
+
+    #[test]
+    fn joining_a_filename_cannot_escape_its_device_directory() {
+        for name in [
+            "",
+            ".",
+            "..",
+            "../outside",
+            "/absolute",
+            "back\\slash",
+            "nul\0",
+        ] {
+            assert!(child_path("/sdcard", name).is_err());
+        }
+        assert_eq!(child_path("/", "file").unwrap(), "/file");
+        assert_eq!(
+            child_path("/sdcard/", "it's a file").unwrap(),
+            "/sdcard/it's a file"
+        );
     }
 }

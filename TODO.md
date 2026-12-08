@@ -65,7 +65,7 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 
 - [x] Devices: discovery, selection, information, performance, wireless ADB.
 - [x] Apps: filters/search, details, install/export, single/batch actions.
-- [ ] Files: navigation, selection/details, transfer, create/rename/delete.
+- [x] Files: navigation, selection/details, transfer, create/rename/delete.
 - [ ] Process: refresh/filter, details, and supported process actions.
 - [x] Shell: command execution, history, clear/copy output.
 - [ ] Logcat: refresh/pause, filters/search, clear and export.
@@ -128,5 +128,11 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   and propagate staging/commit failures. Both themes were rendered at 640 and
   1180 points; this caught and fixed overlapping header controls and selected
   text colors. APK operations on real devices remain unverified.
+- Files port: **111 native tests and 80 legacy backend tests passed**.
+  Headless controls cover navigation, list/grid, selection, details, path copy,
+  create/rename/delete confirmations, upload/download commands, and keyboard
+  folder opening. Late folder responses are rejected. Path joining and transfer
+  symlink rejection have regression coverage. Narrow/wide captures in both
+  themes were inspected; no real device transfers or deletions were executed.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.

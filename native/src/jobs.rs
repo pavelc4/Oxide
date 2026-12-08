@@ -15,6 +15,8 @@ pub enum Kind {
     PackageInfo,
     PackageWork,
     Transfer,
+    Files,
+    FileWork,
 }
 
 #[derive(Debug, Clone)]
@@ -41,6 +43,23 @@ pub enum Command {
         package: String,
         destination: String,
     },
+    Files(String),
+    FileWork(FileAction),
+    Pull {
+        remote: String,
+        local: String,
+    },
+    Push {
+        local: String,
+        remote: String,
+    },
+}
+
+#[derive(Debug, Clone)]
+pub enum FileAction {
+    CreateDir(String),
+    Rename { source: String, destination: String },
+    Delete(Vec<String>),
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -87,6 +106,9 @@ impl Command {
             Self::PackageInfo(_) => Kind::PackageInfo,
             Self::PackageWork { .. } => Kind::PackageWork,
             Self::InstallApk(_) | Self::ExportApk { .. } => Kind::Transfer,
+            Self::Files(_) => Kind::Files,
+            Self::FileWork(_) => Kind::FileWork,
+            Self::Pull { .. } | Self::Push { .. } => Kind::Transfer,
             Self::WirelessConnect(_) | Self::WirelessDisconnect(_) | Self::WirelessTcpip(_) => {
                 Kind::Wireless
             }
@@ -118,9 +140,16 @@ pub enum Payload {
     Info(Box<DeviceInfo>),
     Performance(monitor::PerfSnapshot),
     Message(String),
-    Shell { command: String, output: String },
+    Shell {
+        command: String,
+        output: String,
+    },
     Packages(Vec<String>),
     PackageInfo(Box<crate::device::app::manager::PackageInfo>),
+    Files {
+        path: String,
+        entries: Vec<crate::device::file::explorer::FileEntry>,
+    },
 }
 
 #[derive(Debug)]
@@ -208,6 +237,58 @@ impl Drop for Jobs {
 fn execute(command: Command, serial: Option<&str>) -> Result<Payload, String> {
     use crate::device::{net::wireless, state::connect_serial};
     match command {
+        Command::Files(path) => {
+            let entries = crate::device::file::explorer::list_files_checked(
+                &mut connect_serial(serial.ok_or("No device selected.")?),
+                &path,
+            )?;
+            Ok(Payload::Files { path, entries })
+        }
+        Command::FileWork(action) => {
+            use crate::device::{file::explorer, shell::arguments};
+            let mut device = connect_serial(serial.ok_or("No device selected.")?);
+            match action {
+                FileAction::CreateDir(path) => explorer::create_dir(&mut device, &path)?,
+                FileAction::Rename {
+                    source,
+                    destination,
+                } => explorer::rename(&mut device, &source, &destination)?,
+                FileAction::Delete(paths) => {
+                    if paths.is_empty() {
+                        return Err("Select at least one file.".into());
+                    }
+                    for path in &paths {
+                        arguments::mutable_path(path)?;
+                    }
+                    for (index, path) in paths.iter().enumerate() {
+                        explorer::delete_file(&mut device, path).map_err(|e| {
+                            format!("{index}/{} deletions completed; {path}: {e}", paths.len())
+                        })?;
+                    }
+                }
+            }
+            Ok(Payload::Message(
+                "File operation completed. Refresh the folder to update the listing.".into(),
+            ))
+        }
+        Command::Pull { remote, local } => {
+            crate::device::file::explorer::pull_item(
+                &mut connect_serial(serial.ok_or("No device selected.")?),
+                &remote,
+                &local,
+            )?;
+            Ok(Payload::Message(format!("Downloaded {remote} to {local}.")))
+        }
+        Command::Push { local, remote } => {
+            crate::device::file::explorer::push_item(
+                &mut connect_serial(serial.ok_or("No device selected.")?),
+                &local,
+                &remote,
+            )?;
+            Ok(Payload::Message(format!(
+                "Uploaded {local} to {remote}. Refresh the folder to update the listing."
+            )))
+        }
         Command::Packages(filter) => {
             let mut device = connect_serial(serial.ok_or("No device selected.")?);
             let suffix = filter.flag().unwrap_or_default();
