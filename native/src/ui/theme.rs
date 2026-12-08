@@ -11,6 +11,9 @@ pub struct Palette {
     pub on_primary: Color32,
     pub error: Color32,
     pub outline: Color32,
+    pub card_radius: u8,
+    pub button_radius: u8,
+    pub mono_size: f32,
 }
 
 impl Palette {
@@ -26,6 +29,9 @@ impl Palette {
                 on_primary: Color32::WHITE,
                 error: rgb(0xba1a1a),
                 outline: rgb(0x85746b),
+                card_radius: 28,
+                button_radius: 16,
+                mono_size: 14.0,
             }
         } else {
             Self {
@@ -38,8 +44,54 @@ impl Palette {
                 on_primary: rgb(0x2b1709),
                 error: rgb(0xffb4ab),
                 outline: rgb(0x9f8c85),
+                card_radius: 28,
+                button_radius: 16,
+                mono_size: 14.0,
             }
         }
+    }
+
+    pub fn with_preferences(
+        mut self,
+        light: bool,
+        preferences: &crate::core::config::Appearance,
+    ) -> Self {
+        (self.card_radius, self.button_radius) = preferences.corners.radii();
+        self.mono_size = preferences.terminal_font_size.clamp(12, 16) as f32;
+        if let Some(color) = preferences
+            .seed
+            .strip_prefix('#')
+            .and_then(|value| u32::from_str_radix(value, 16).ok())
+        {
+            self.primary = rgb(color);
+        }
+        if preferences.oled && !light {
+            self.background = Color32::BLACK;
+            self.panel = rgb(0x121212);
+            self.elevated = rgb(0x242424);
+        }
+        let original = self.primary;
+        for step in 0..=100 {
+            let target = if light { 0.0 } else { 255.0 };
+            let mix = |channel: u8| {
+                (f32::from(channel) + (target - f32::from(channel)) * step as f32 / 100.0).round()
+                    as u8
+            };
+            self.primary =
+                Color32::from_rgb(mix(original.r()), mix(original.g()), mix(original.b()));
+            if [self.background, self.panel, self.elevated]
+                .iter()
+                .all(|background| contrast(self.primary, *background) >= 4.5)
+            {
+                break;
+            }
+        }
+        self.on_primary = if luminance(self.primary) > 0.179 {
+            Color32::BLACK
+        } else {
+            Color32::WHITE
+        };
+        self
     }
 
     pub fn apply(self, ctx: &egui::Context, light: bool) {
@@ -62,7 +114,7 @@ impl Palette {
             .insert(TextStyle::Heading, FontId::proportional(25.0));
         style
             .text_styles
-            .insert(TextStyle::Monospace, FontId::monospace(13.0));
+            .insert(TextStyle::Monospace, FontId::monospace(self.mono_size));
         style.spacing.item_spacing = egui::vec2(10.0, 12.0);
         style.spacing.button_padding = egui::vec2(14.0, 10.0);
         style.spacing.interact_size.y = 40.0;
@@ -83,18 +135,35 @@ impl Palette {
             &mut style.visuals.widgets.hovered,
             &mut style.visuals.widgets.active,
         ] {
-            widget.corner_radius = 12.into();
+            widget.corner_radius = self.button_radius.into();
             widget.fg_stroke = Stroke::new(1.0, self.text);
         }
         style.visuals.widgets.inactive.bg_fill = self.elevated;
         style.visuals.widgets.inactive.weak_bg_fill = self.elevated;
         style.visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, self.outline);
         style.visuals.widgets.hovered.bg_fill = self.elevated;
-        style.visuals.widgets.hovered.bg_stroke = Stroke::new(1.5, self.primary);
-        style.visuals.widgets.active.bg_stroke = Stroke::new(2.0, self.primary);
+        style.visuals.widgets.hovered.bg_stroke = Stroke::new(1.5, self.outline);
+        style.visuals.widgets.active.bg_stroke = Stroke::new(2.0, self.outline);
         style.visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, self.text);
         ctx.set_global_style(style);
     }
+}
+
+fn luminance(c: Color32) -> f64 {
+    let linear = |v: u8| {
+        let v = f64::from(v) / 255.0;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linear(c.r()) + 0.7152 * linear(c.g()) + 0.0722 * linear(c.b())
+}
+
+fn contrast(a: Color32, b: Color32) -> f64 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
 fn rgb(value: u32) -> Color32 {
@@ -141,18 +210,6 @@ pub fn icon(glyph: char) -> egui::RichText {
 mod tests {
     use super::*;
 
-    fn luminance(c: Color32) -> f64 {
-        let linear = |v: u8| {
-            let v = f64::from(v) / 255.0;
-            if v <= 0.04045 {
-                v / 12.92
-            } else {
-                ((v + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * linear(c.r()) + 0.7152 * linear(c.g()) + 0.0722 * linear(c.b())
-    }
-
     #[test]
     fn both_theme_text_and_action_pairs_meet_aa_contrast() {
         for light in [false, true] {
@@ -181,6 +238,26 @@ mod tests {
             assert!(style.visuals.override_text_color.is_none());
             assert_eq!(style.visuals.selection.stroke.color, p.on_primary);
             assert_eq!(style.visuals.widgets.noninteractive.fg_stroke.color, p.text);
+        }
+    }
+
+    #[test]
+    fn seed_choices_keep_action_text_readable_including_oled() {
+        for light in [false, true] {
+            for seed in [
+                "#ffb784", "#f43f5e", "#34d399", "#38bdf8", "#c084fc", "#000000", "#ffffff",
+            ] {
+                let appearance = crate::core::config::Appearance {
+                    seed: seed.into(),
+                    oled: true,
+                    ..Default::default()
+                };
+                let p = Palette::new(light).with_preferences(light, &appearance);
+                let a = luminance(p.primary);
+                let b = luminance(p.on_primary);
+                assert!((a.max(b) + 0.05) / (a.min(b) + 0.05) >= 4.5);
+                assert!(contrast(p.primary, p.panel) >= 4.5);
+            }
         }
     }
 }

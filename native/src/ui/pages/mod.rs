@@ -4,4 +4,5 @@ pub mod devices;
 pub mod files;
 pub mod logcat;
 pub mod process;
+pub mod settings;
 pub mod shell;

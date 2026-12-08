@@ -55,7 +55,7 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 - [x] Add the native window, shutdown handling, and embedded application icon.
 - [ ] Add typed background commands/results, bounded work, stale-result
       rejection, and polling that does not duplicate work per frame.
-- [ ] Port theme colors, typography, corner styles, and shared controls.
+- [x] Port theme colors, typography, corner styles, and shared controls.
 - [x] Keep the navigation destinations from `Sidebar.svelte` and persist page
       state across navigation.
 - [x] Display the original device SVG through a native image loader.
@@ -70,7 +70,7 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 - [x] Shell: command execution, history, clear/copy output.
 - [x] Logcat: refresh/pause, filters/search, clear and export.
 - [ ] Audit: opt-in operation history, filtering and explicit clearing.
-- [ ] Settings: native persistence, theme/appearance and supported preferences.
+- [x] Settings: native persistence, theme/appearance and supported preferences.
 - [ ] Flasher: reproduce the page and distinguish supported backend operations
       from previously unwired features; never simulate a successful flash.
 
@@ -146,5 +146,12 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   cover parser spacing, bounded retention, refresh/filter/copy/export/pause and
   clear controls. The UI explicitly distinguishes tail polling from lossless
   recording and local clear from clearing device buffers.
+- Settings port: **120 native tests and 83 legacy backend tests passed**.
+  Configuration load/save runs on workers and uses an atomic replacement.
+  Old configs deserialize with appearance defaults; tests preserve existing
+  paths/setup fields and reject invalid saves without corrupting the file.
+  Theme, OLED, corners, accent, terminal font size, and performance interval
+  are wired. Accent tones are adjusted for readable labels in both themes.
+  Unsupported web-only settings and localStorage import are explicitly noted.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.

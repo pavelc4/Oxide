@@ -20,6 +20,7 @@ pub enum Kind {
     Processes,
     ProcessWork,
     Logs,
+    Config,
 }
 
 #[derive(Debug, Clone)]
@@ -62,6 +63,8 @@ pub enum Command {
         name: String,
     },
     Logs,
+    LoadConfig,
+    SaveConfig(crate::core::config::AppConfig),
 }
 
 #[derive(Debug, Clone)]
@@ -121,6 +124,7 @@ impl Command {
             Self::Processes => Kind::Processes,
             Self::TerminateProcess { .. } => Kind::ProcessWork,
             Self::Logs => Kind::Logs,
+            Self::LoadConfig | Self::SaveConfig(_) => Kind::Config,
             Self::WirelessConnect(_) | Self::WirelessDisconnect(_) | Self::WirelessTcpip(_) => {
                 Kind::Wireless
             }
@@ -134,6 +138,8 @@ impl Command {
                 | Self::WirelessConnect(_)
                 | Self::WirelessDisconnect(_)
                 | Self::ExportText { .. }
+                | Self::LoadConfig
+                | Self::SaveConfig(_)
         )
     }
 }
@@ -164,6 +170,7 @@ pub enum Payload {
     },
     Processes(Vec<monitor::ProcessItem>),
     Logs(Vec<crate::device::shell::logcat::LogEntry>),
+    Config(crate::core::config::AppConfig),
 }
 
 #[derive(Debug)]
@@ -251,6 +258,13 @@ impl Drop for Jobs {
 fn execute(command: Command, serial: Option<&str>) -> Result<Payload, String> {
     use crate::device::{net::wireless, state::connect_serial};
     match command {
+        Command::LoadConfig => crate::core::config::AppConfig::load()
+            .map(Payload::Config)
+            .map_err(|e| e.to_string()),
+        Command::SaveConfig(config) => {
+            config.save().map_err(|e| e.to_string())?;
+            Ok(Payload::Config(config))
+        }
         Command::Logs => crate::device::shell::logcat::recent_logs(&mut connect_serial(
             serial.ok_or("No device selected.")?,
         ))

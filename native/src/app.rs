@@ -22,7 +22,7 @@ impl OxideApp {
     pub fn new(ctx: &egui::Context) -> Result<Self, std::io::Error> {
         ui::theme::install(ctx);
         let wake = ctx.clone();
-        Ok(Self {
+        let mut app = Self {
             state: AppState::default(),
             view: View::default(),
             jobs: Jobs::new(move || wake.request_repaint())?,
@@ -32,7 +32,9 @@ impl OxideApp {
             next_logs: Instant::now(),
             active_serial: None,
             active_page: ui::Page::Devices,
-        })
+        };
+        app.dispatch(Command::LoadConfig);
+        Ok(app)
     }
 
     fn dispatch(&mut self, command: Command) {
@@ -100,10 +102,22 @@ impl eframe::App for OxideApp {
             }
             if now >= self.next_performance {
                 self.dispatch(Command::Performance);
-                self.next_performance = now + Duration::from_millis(1500);
+                self.next_performance = now
+                    + Duration::from_secs(
+                        self.view
+                            .settings
+                            .draft
+                            .appearance
+                            .performance_interval_secs
+                            .clamp(1, 5),
+                    );
             }
         }
-        ui::theme::Palette::new(self.view.light).apply(root.ctx(), self.view.light);
+        self.view.settings.sync(&self.state, &mut self.view.light);
+        if self.view.settings.draft.theme.as_deref() == Some("system") {
+            self.view.light = root.ctx().system_theme() == Some(egui::Theme::Light);
+        }
+        self.view.palette().apply(root.ctx(), self.view.light);
         for command in self.view.show(root, &mut self.state) {
             self.dispatch(command);
         }

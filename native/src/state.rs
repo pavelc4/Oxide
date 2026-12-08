@@ -19,6 +19,8 @@ pub struct AppState {
     pub files_path: Option<String>,
     pub processes: Vec<crate::device::perf::monitor::ProcessItem>,
     pub logs: Vec<crate::device::shell::logcat::LogEntry>,
+    pub config: Option<crate::core::config::AppConfig>,
+    pub config_revision: u64,
     generation: u64,
     next_id: u64,
     pending: HashMap<Kind, Stamp>,
@@ -100,6 +102,11 @@ impl AppState {
             return false;
         }
         match event.result {
+            Ok(Payload::Config(config)) => {
+                self.config = Some(config);
+                self.config_revision += 1;
+                self.message = Some("Configuration synchronized with disk.".into());
+            }
             Err(error) => self.error = Some(error),
             Ok(Payload::Devices(devices)) => {
                 self.devices = devices;

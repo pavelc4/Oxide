@@ -70,12 +70,21 @@ pub struct View {
     pub files: pages::files::FilesView,
     pub process: pages::process::ProcessView,
     pub logcat: pages::logcat::LogcatView,
+    pub settings: pages::settings::SettingsView,
     pub confirmation: Option<components::Confirmation>,
 }
 
 impl View {
+    pub fn palette(&self) -> Palette {
+        Palette::new(self.light).with_preferences(self.light, &self.settings.draft.appearance)
+    }
+
     pub fn show(&mut self, root: &mut egui::Ui, state: &mut AppState) -> Vec<Command> {
-        let p = Palette::new(self.light);
+        self.settings.sync(state, &mut self.light);
+        if self.settings.draft.theme.as_deref() == Some("system") {
+            self.light = root.ctx().system_theme() == Some(egui::Theme::Light);
+        }
+        let p = self.palette();
         let mut commands = Vec::new();
         egui::Panel::left("navigation")
             .exact_size(68.0)
@@ -157,7 +166,7 @@ impl View {
                         self.devices.show(ui, state, p, &mut self.page, &mut commands);
                     }
                     Page::Settings => {
-                        components::card(ui, p, |ui| { ui.heading("Appearance"); ui.checkbox(&mut self.light, "Light theme"); });
+                        self.settings.show(ui, state, &mut self.light, p, &mut commands);
                     }
                     Page::Shell => self.shell.show(ui, state, p, &mut commands),
                     Page::Apps => self.apps.show(ui, state, p, &mut commands, &mut self.confirmation),

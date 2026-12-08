@@ -81,5 +81,18 @@ Run `cargo run --locked --manifest-path native/Cargo.toml --example capture_ui
   explicit; the page labels polling limitations and local-only clear behavior.
 - PASS, identity: same font/surface language, no fabricated production logs.
 
+## Settings checkpoint
+
+- PASS, controls: theme/corner/seed preview, save, and reload are exercised by
+  headless clicks. Saved transport paths/setup state are preserved. OLED,
+  terminal font size, and performance interval are wired to runtime behavior.
+- PASS, persistence: isolated fixtures verify old config compatibility, atomic
+  replacement, round-trip values, and rejection of invalid saves without
+  changing the previous file. Config I/O runs outside rendering.
+- PASS, contrast/focus: accent text and on-accent contrast are calculated for
+  seed choices in light/dark/OLED; labelled fields draw a visible focus border.
+- PASS, honesty: web-only controls with no native implementation are described
+  as unavailable; no sound, auto-connect, or permission-grant action is faked.
+
 Real-device install/export, file transfers, and destructive actions have not been executed.
 Headless command-emission checks do not prove hardware operation success.

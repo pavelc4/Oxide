@@ -43,8 +43,18 @@ pub fn confirm(
 
 pub fn field(ui: &mut egui::Ui, label: &str, value: &mut String) -> egui::Response {
     let label = ui.label(label);
-    ui.add(egui::TextEdit::singleline(value).desired_width(ui.available_width()))
-        .labelled_by(label.id)
+    let response = ui
+        .add(egui::TextEdit::singleline(value).desired_width(ui.available_width()))
+        .labelled_by(label.id);
+    if response.has_focus() {
+        ui.painter().rect_stroke(
+            response.rect,
+            8,
+            egui::Stroke::new(2.0, ui.visuals().hyperlink_color),
+            egui::StrokeKind::Outside,
+        );
+    }
+    response
 }
 
 pub fn bytes(value: u64) -> String {
@@ -62,7 +72,7 @@ pub fn bytes(value: u64) -> String {
 pub fn card<R>(ui: &mut egui::Ui, p: Palette, content: impl FnOnce(&mut egui::Ui) -> R) -> R {
     egui::Frame::new()
         .fill(p.panel)
-        .corner_radius(28)
+        .corner_radius(p.card_radius)
         .inner_margin(20)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
