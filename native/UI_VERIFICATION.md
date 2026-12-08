@@ -94,5 +94,17 @@ Run `cargo run --locked --manifest-path native/Cargo.toml --example capture_ui
 - PASS, honesty: web-only controls with no native implementation are described
   as unavailable; no sound, auto-connect, or permission-grant action is faked.
 
+## Audit checkpoint
+
+- PASS, opt-in/privacy: isolated tests verify disabled mode writes no file,
+  enabled outcomes persist, history is bounded, and raw command/output data
+  is not captured. Device serials are explicitly disclosed in Settings.
+- PASS, controls: filters, refresh, export, clear/cancel/confirm are exercised
+  headlessly. No device is required to read or clear local history.
+- PASS, file integrity: malformed history is preserved on append error; writes
+  use atomic replacement and I/O failures are reported to the user.
+- PASS, data honesty: only actual completed worker outcomes are recorded;
+  unavailable legacy severity/duration fields are not invented.
+
 Real-device install/export, file transfers, and destructive actions have not been executed.
 Headless command-emission checks do not prove hardware operation success.

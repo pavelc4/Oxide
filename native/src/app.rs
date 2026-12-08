@@ -49,6 +49,9 @@ impl OxideApp {
     }
 
     fn refresh_page(&mut self) {
+        if self.view.page == ui::Page::Audit {
+            self.dispatch(Command::Audit);
+        }
         if self.state.selected.is_none() {
             return;
         }

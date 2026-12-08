@@ -1,4 +1,4 @@
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 use crate::device::{core::info, perf::monitor, types::*};
@@ -21,6 +21,7 @@ pub enum Kind {
     ProcessWork,
     Logs,
     Config,
+    Audit,
 }
 
 #[derive(Debug, Clone)]
@@ -65,6 +66,8 @@ pub enum Command {
     Logs,
     LoadConfig,
     SaveConfig(crate::core::config::AppConfig),
+    Audit,
+    ClearAudit,
 }
 
 #[derive(Debug, Clone)]
@@ -125,6 +128,7 @@ impl Command {
             Self::TerminateProcess { .. } => Kind::ProcessWork,
             Self::Logs => Kind::Logs,
             Self::LoadConfig | Self::SaveConfig(_) => Kind::Config,
+            Self::Audit | Self::ClearAudit => Kind::Audit,
             Self::WirelessConnect(_) | Self::WirelessDisconnect(_) | Self::WirelessTcpip(_) => {
                 Kind::Wireless
             }
@@ -140,7 +144,26 @@ impl Command {
                 | Self::ExportText { .. }
                 | Self::LoadConfig
                 | Self::SaveConfig(_)
+                | Self::Audit
+                | Self::ClearAudit
         )
+    }
+
+    fn audit_operation(&self) -> Option<&'static str> {
+        match self {
+            Self::Shell(_) => Some("shell"),
+            Self::PackageWork { .. } => Some("package_action"),
+            Self::InstallApk(_) => Some("apk_install"),
+            Self::ExportApk { .. } => Some("apk_export"),
+            Self::FileWork(_) => Some("file_action"),
+            Self::Push { .. } => Some("file_upload"),
+            Self::Pull { .. } => Some("file_download"),
+            Self::TerminateProcess { .. } => Some("process_terminate"),
+            Self::WirelessConnect(_) | Self::WirelessDisconnect(_) | Self::WirelessTcpip(_) => {
+                Some("wireless_change")
+            }
+            _ => None,
+        }
     }
 }
 
@@ -171,6 +194,7 @@ pub enum Payload {
     Processes(Vec<monitor::ProcessItem>),
     Logs(Vec<crate::device::shell::logcat::LogEntry>),
     Config(crate::core::config::AppConfig),
+    Audit(Vec<crate::audit::log::AuditEntry>),
 }
 
 #[derive(Debug)]
@@ -185,6 +209,7 @@ pub struct Jobs {
     receiver: mpsc::Receiver<Event>,
     slots: Arc<tokio::sync::Semaphore>,
     wake: Arc<dyn Fn() + Send + Sync>,
+    audit: Arc<Mutex<Option<crate::audit::log::AuditLog>>>,
 }
 
 impl Jobs {
@@ -202,6 +227,7 @@ impl Jobs {
             receiver,
             slots: Arc::new(tokio::sync::Semaphore::new(8)),
             wake: Arc::new(wake),
+            audit: Arc::new(Mutex::new(None)),
         })
     }
 
@@ -210,7 +236,10 @@ impl Jobs {
             return Err("Select a connected device first.".into());
         }
         let serial = stamp.serial.clone();
-        self.spawn(stamp, move || execute(command, serial.as_deref()))
+        let audit = self.audit.clone();
+        self.spawn(stamp, move || {
+            execute_audited(command, serial.as_deref(), &audit)
+        })
     }
 
     fn spawn(
@@ -255,9 +284,71 @@ impl Drop for Jobs {
     }
 }
 
+fn execute_audited(
+    command: Command,
+    serial: Option<&str>,
+    audit: &Mutex<Option<crate::audit::log::AuditLog>>,
+) -> Result<Payload, String> {
+    use crate::{
+        audit::log::{AuditEntry, AuditLog},
+        core::config::AppConfig,
+    };
+    if matches!(command, Command::Audit | Command::ClearAudit) {
+        let mut guard = audit.lock().map_err(|_| "Audit storage lock failed.")?;
+        let log = guard
+            .as_mut()
+            .ok_or("Load configuration before reading audit history.")?;
+        if matches!(command, Command::ClearAudit) {
+            log.clear_checked()?;
+        }
+        return log.read_entries().map(Payload::Audit);
+    }
+    let operation = command.audit_operation();
+    let result = execute(command, serial);
+    if let Ok(Payload::Config(config)) = &result {
+        let mut guard = audit.lock().map_err(|_| "Audit storage lock failed.")?;
+        if let Some(log) = guard.as_mut() {
+            log.set_recording(config.audit_enabled);
+        } else {
+            let path = AppConfig::data_dir().ok_or("Cannot determine audit data directory.")?;
+            *guard = Some(AuditLog::for_native(&path, config.audit_enabled));
+        }
+    }
+    if let Some(operation) = operation {
+        let mut guard = audit
+            .lock()
+            .map_err(|_| "Operation completed, but audit storage lock failed.")?;
+        if let Some(log) = guard.as_mut() {
+            let entry = AuditEntry {
+                timestamp: std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_err(|e| e.to_string())?
+                    .as_secs()
+                    .to_string(),
+                operation: operation.into(),
+                serial: serial.map(str::to_owned),
+                details: if result.is_ok() {
+                    "Succeeded"
+                } else {
+                    "Failed"
+                }
+                .into(),
+            };
+            if let Err(error) = log.append(entry) {
+                return Err(match result {
+                    Ok(_) => format!("Operation succeeded, but audit recording failed: {error}"),
+                    Err(operation) => format!("{operation}\nAudit recording also failed: {error}"),
+                });
+            }
+        }
+    }
+    result
+}
+
 fn execute(command: Command, serial: Option<&str>) -> Result<Payload, String> {
     use crate::device::{net::wireless, state::connect_serial};
     match command {
+        Command::Audit | Command::ClearAudit => Err("Audit storage is not initialized.".into()),
         Command::LoadConfig => crate::core::config::AppConfig::load()
             .map(Payload::Config)
             .map_err(|e| e.to_string()),
@@ -580,6 +671,34 @@ mod tests {
                 .is_err()
             );
         }
+    }
+
+    #[test]
+    fn audit_records_operation_outcomes_without_command_text_or_output() {
+        let dir = tempfile::tempdir().unwrap();
+        let audit = Mutex::new(Some(crate::audit::log::AuditLog::for_native(
+            dir.path(),
+            true,
+        )));
+        assert!(
+            execute_audited(
+                Command::WirelessConnect("secret-not-an-address".into()),
+                None,
+                &audit
+            )
+            .is_err()
+        );
+        let Payload::Audit(entries) = execute_audited(Command::Audit, None, &audit).unwrap() else {
+            panic!("expected audit");
+        };
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].details, "Failed");
+        assert!(!serde_json::to_string(&entries).unwrap().contains("secret"));
+        let Payload::Audit(entries) = execute_audited(Command::ClearAudit, None, &audit).unwrap()
+        else {
+            panic!("expected audit");
+        };
+        assert!(entries.is_empty());
     }
 
     #[test]

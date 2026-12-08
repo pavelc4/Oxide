@@ -21,6 +21,7 @@ pub struct AppState {
     pub logs: Vec<crate::device::shell::logcat::LogEntry>,
     pub config: Option<crate::core::config::AppConfig>,
     pub config_revision: u64,
+    pub audit: Vec<crate::audit::log::AuditEntry>,
     generation: u64,
     next_id: u64,
     pending: HashMap<Kind, Stamp>,
@@ -107,6 +108,7 @@ impl AppState {
                 self.config_revision += 1;
                 self.message = Some("Configuration synchronized with disk.".into());
             }
+            Ok(Payload::Audit(entries)) => self.audit = entries,
             Err(error) => self.error = Some(error),
             Ok(Payload::Devices(devices)) => {
                 self.devices = devices;

@@ -69,7 +69,7 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 - [x] Process: refresh/filter, details, and supported process actions.
 - [x] Shell: command execution, history, clear/copy output.
 - [x] Logcat: refresh/pause, filters/search, clear and export.
-- [ ] Audit: opt-in operation history, filtering and explicit clearing.
+- [x] Audit: opt-in operation history, filtering and explicit clearing.
 - [x] Settings: native persistence, theme/appearance and supported preferences.
 - [ ] Flasher: reproduce the page and distinguish supported backend operations
       from previously unwired features; never simulate a successful flash.
@@ -153,5 +153,10 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   Theme, OLED, corners, accent, terminal font size, and performance interval
   are wired. Accent tones are adjusted for readable labels in both themes.
   Unsupported web-only settings and localStorage import are explicitly noted.
+- Audit port: **124 native tests passed**. Recording is opt-in through saved
+  configuration and runs on workers. A private instance stores at most 1000
+  outcomes via atomic JSONL replacement; malformed history is not overwritten.
+  Tests cover disabled recording, persistence, retention, explicit clear,
+  outcome filters, export, and omission of command/output contents.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.

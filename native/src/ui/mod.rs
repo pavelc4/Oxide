@@ -71,6 +71,7 @@ pub struct View {
     pub process: pages::process::ProcessView,
     pub logcat: pages::logcat::LogcatView,
     pub settings: pages::settings::SettingsView,
+    pub audit: pages::audit::AuditView,
     pub confirmation: Option<components::Confirmation>,
 }
 
@@ -173,6 +174,7 @@ impl View {
                     Page::Files => self.files.show(ui, state, p, &mut commands, &mut self.confirmation),
                     Page::Process => self.process.show(ui, state, p, &mut commands, &mut self.confirmation),
                     Page::Logcat => self.logcat.show(ui, state, p, &mut commands),
+                    Page::Audit => self.audit.show(ui, state, p, &mut commands),
                     page => {
                         components::card(ui, p, |ui| {
                             ui.heading(format!("{} migration pending", page.title()));

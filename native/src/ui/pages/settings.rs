@@ -116,6 +116,11 @@ impl SettingsView {
         });
         card(ui, p, |ui| {
             ui.strong("Storage and device transport");
+            ui.checkbox(
+                &mut self.draft.audit_enabled,
+                "Record operation history (opt-in)",
+            );
+            ui.label("Save to apply. Audit stores operation type, device serial, timestamp and outcome, not shell commands, output, or file contents. Clear history explicitly from Audit.");
             ui.label("Uses the existing platform data directory: oxide/config.json. Existing ADB/Fastboot path values and setup status are preserved when saving.");
             ui.label("ADB connects to the local server at 127.0.0.1:5037. Saved binary paths do not currently select a different transport. Browser localStorage preferences are not imported automatically.");
             ui.label("Dangerous actions always require confirmation. Automatic wireless connection, sound effects, cursor shapes, and automatic permission grants are not implemented in the native app.");
