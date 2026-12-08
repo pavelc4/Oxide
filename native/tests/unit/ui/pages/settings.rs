@@ -26,7 +26,7 @@ fn settings_preview_and_save_keep_existing_transport_values() {
     assert!(harness.state().2);
     harness.get_by_label("Compact corners").click();
     harness.run();
-    harness.get_by_label("Cyan").click();
+    harness.get_by_label("Graphite").click();
     harness.run();
     harness.get_by_label("Save settings").click();
     harness.run();

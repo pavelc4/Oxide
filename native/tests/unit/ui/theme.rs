@@ -32,6 +32,20 @@ fn selected_controls_use_on_primary_text_instead_of_global_override() {
 }
 
 #[test]
+fn default_themes_use_ink_and_paper_action_colors() {
+    let light =
+        Palette::new(true).with_preferences(true, &crate::core::config::Appearance::default());
+    let dark =
+        Palette::new(false).with_preferences(false, &crate::core::config::Appearance::default());
+    assert_eq!(light.primary, egui::Color32::BLACK);
+    assert_eq!(light.on_primary, egui::Color32::WHITE);
+    assert_eq!(dark.primary, egui::Color32::WHITE);
+    assert_eq!(dark.on_primary, egui::Color32::BLACK);
+    assert!(contrast(light.outline, light.panel) >= 3.0);
+    assert!(contrast(dark.outline, dark.panel) >= 3.0);
+}
+
+#[test]
 fn seed_choices_keep_action_text_readable_including_oled() {
     for light in [false, true] {
         for seed in [

@@ -72,6 +72,7 @@ pub fn bytes(value: u64) -> String {
 pub fn card<R>(ui: &mut egui::Ui, p: Palette, content: impl FnOnce(&mut egui::Ui) -> R) -> R {
     egui::Frame::new()
         .fill(p.panel)
+        .stroke(egui::Stroke::new(1.0, p.outline))
         .corner_radius(p.card_radius)
         .inner_margin(20)
         .show(ui, |ui| {

@@ -45,9 +45,9 @@ pub struct Appearance {
 impl Default for Appearance {
     fn default() -> Self {
         Self {
-            corners: Corners::Expressive,
+            corners: Corners::Medium,
             oled: false,
-            seed: "#ffb784".into(),
+            seed: "#000000".into(),
             terminal_font_size: 14,
             performance_interval_secs: 2,
         }

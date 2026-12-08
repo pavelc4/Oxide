@@ -72,16 +72,15 @@ impl SettingsView {
             });
             field(
                 ui,
-                "Accent color (#RRGGBB)",
+                "Monochrome accent (#RRGGBB)",
                 &mut self.draft.appearance.seed,
             );
             ui.horizontal_wrapped(|ui| {
                 for (label, seed) in [
-                    ("Peach Amber", "#ffb784"),
-                    ("Rose Coral", "#f43f5e"),
-                    ("Emerald", "#34d399"),
-                    ("Cyan", "#38bdf8"),
-                    ("Violet", "#c084fc"),
+                    ("Ink", "#000000"),
+                    ("Graphite", "#555555"),
+                    ("Silver", "#aaaaaa"),
+                    ("Paper", "#ffffff"),
                 ] {
                     if ui.button(label).clicked() {
                         self.draft.appearance.seed = seed.into();

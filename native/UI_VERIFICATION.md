@@ -5,15 +5,17 @@ hardware certification. Unported destinations remain explicitly marked pending.
 
 ## Direction
 
-ENERGY 2 / RHYTHM 2 / MOTION 1, following the existing Oxide UI.
+ENERGY 1 / RHYTHM 2 / MOTION 1, keeping the existing Oxide layout with a
+black-and-white editorial palette.
 
-- Colors: reuse the warm Oxide surfaces and accent, with a working light theme.
+- Colors: use ink/paper neutrals for surfaces and actions; retain red only for
+  actual error states. Neutral surfaces keep both themes readable.
 - Layout: keep the icon rail, device picker, package list, and detail pane;
   stack the list and detail pane at narrow desktop sizes.
 - Typography/icons: embed the existing Roboto, JetBrains Mono, and outlined
   Material families so the app works offline with the same visual language.
-- Panels/spacing: separate browsing, inspection, and device actions using the
-  original rounded surface hierarchy, without adding decorative effects.
+- Panels/spacing: keep the existing screen composition, use finer panel outlines
+  and medium corners to make sections distinct without adding decoration.
 - Motion: immediate state feedback only; no looping decorative animation.
 - Images: display the original device SVG; create no replacement artwork.
 
@@ -39,7 +41,7 @@ ENERGY 2 / RHYTHM 2 / MOTION 1, following the existing Oxide UI.
   focus/disabled states, and modal Escape handling are used directly in egui.
   HTML/CSS media and browser performance rules do not apply to this native UI.
 
-Run `cargo run --locked --manifest-path native/Cargo.toml --example capture_ui
+Run `cargo run --locked --example capture_ui
 -- /tmp/opencode/oxide-ui` for reproducible renders without device operations.
 
 ## Files checkpoint

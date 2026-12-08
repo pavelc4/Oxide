@@ -59,6 +59,8 @@ web stack has been removed; the native application is the only source tree.
 - [ ] Add typed background commands/results, bounded work, stale-result
       rejection, and polling that does not duplicate work per frame.
 - [x] Port theme colors, typography, corner styles, and shared controls.
+- [x] Restyle the native UI with the ink/paper editorial palette, thin card
+      outlines, and neutral accent presets.
 - [x] Keep the original navigation destinations and persist page
       state across navigation.
 - [x] Display the original device SVG through a native image loader.
@@ -202,5 +204,9 @@ web stack has been removed; the native application is the only source tree.
   configuration trees were removed. `native/assets/device.svg` and
   `native/assets/shapes/` are byte-identical copies of the former artwork and
   reference sources. The root `Cargo.toml` remains the only build manifest.
+- Editorial palette: ink/paper neutrals replace the warm accent, cards use a
+  thin outline, corners are medium, and the accent presets are Ink/Graphite/
+  Silver/Paper. `cargo test --locked --tests` passed **127 unit tests and 2
+  contract tests**; formatting and Clippy are clean.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.

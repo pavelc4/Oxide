@@ -20,32 +20,32 @@ impl Palette {
     pub fn new(light: bool) -> Self {
         if light {
             Self {
-                background: rgb(0xfff8f5),
-                panel: rgb(0xfceee6),
-                elevated: rgb(0xf0e1d7),
-                text: rgb(0x221a15),
-                muted: rgb(0x52443c),
-                primary: rgb(0x1a5fb4),
+                background: rgb(0xf5f5f3),
+                panel: rgb(0xffffff),
+                elevated: rgb(0xe9e9e7),
+                text: rgb(0x111111),
+                muted: rgb(0x454545),
+                primary: Color32::BLACK,
                 on_primary: Color32::WHITE,
-                error: rgb(0xba1a1a),
-                outline: rgb(0x85746b),
-                card_radius: 28,
-                button_radius: 16,
+                error: rgb(0xb42318),
+                outline: rgb(0x666666),
+                card_radius: 14,
+                button_radius: 10,
                 mono_size: 14.0,
             }
         } else {
             Self {
-                background: rgb(0x0f0a08),
-                panel: rgb(0x221914),
-                elevated: rgb(0x3b2d25),
-                text: rgb(0xefe0d9),
-                muted: rgb(0xd7c2b8),
-                primary: rgb(0xffb784),
-                on_primary: rgb(0x2b1709),
+                background: rgb(0x101010),
+                panel: rgb(0x1c1c1c),
+                elevated: rgb(0x2a2a2a),
+                text: rgb(0xf5f5f5),
+                muted: rgb(0xc6c6c6),
+                primary: Color32::WHITE,
+                on_primary: rgb(0x111111),
                 error: rgb(0xffb4ab),
-                outline: rgb(0x9f8c85),
-                card_radius: 28,
-                button_radius: 16,
+                outline: rgb(0x858585),
+                card_radius: 14,
+                button_radius: 10,
                 mono_size: 14.0,
             }
         }
@@ -63,7 +63,15 @@ impl Palette {
             .strip_prefix('#')
             .and_then(|value| u32::from_str_radix(value, 16).ok())
         {
-            self.primary = rgb(color);
+            self.primary = if color == 0 {
+                if light {
+                    Color32::BLACK
+                } else {
+                    Color32::WHITE
+                }
+            } else {
+                rgb(color)
+            };
         }
         if preferences.oled && !light {
             self.background = Color32::BLACK;

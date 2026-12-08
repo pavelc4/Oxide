@@ -7,6 +7,8 @@ fn test_default_config() {
     assert!(cfg.fastboot_path.is_none());
     assert!(cfg.theme.is_none());
     assert!(!cfg.audit_enabled);
+    assert_eq!(cfg.appearance.corners, Corners::Medium);
+    assert_eq!(cfg.appearance.seed, "#000000");
 }
 
 #[test]
