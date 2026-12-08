@@ -67,6 +67,11 @@ pub fn collect_logs(device: &mut ADBServerDevice, filter: &str) -> Vec<LogEntry>
     parse_logcat_output(&text)
 }
 
+pub fn recent_logs(device: &mut ADBServerDevice) -> Result<Vec<LogEntry>, String> {
+    let output = shell_cmd(device, "logcat -v threadtime -d -t 500")?;
+    Ok(parse_logcat_output(&output))
+}
+
 pub fn stream_logs<F>(device: &mut ADBServerDevice, filter: &str, mut on_line: F)
 where
     F: FnMut(LogEntry),
@@ -116,32 +121,36 @@ pub fn parse_logcat_output(output: &str) -> Vec<LogEntry> {
 
 pub fn parse_logcat_line(line: &str) -> Option<LogEntry> {
     let line = line.trim();
-    if line.is_empty() || line.contains("---------") {
+    if line.is_empty() || line.starts_with("---------") {
         return None;
     }
 
-    let mut it = line.split_whitespace();
-    let date = it.next()?;
-    let time = it.next()?;
-    let pid: u32 = it.next()?.parse().ok()?;
-    let tid: u32 = it.next()?.parse().ok()?;
-    let priority = it.next()?;
-
-    if priority.len() != 1 || !priority.chars().all(|c| c.is_ascii_uppercase()) {
+    let mut rest = line;
+    let mut next = || {
+        let index = rest.find(char::is_whitespace)?;
+        let token = &rest[..index];
+        rest = rest[index..].trim_start();
+        Some(token)
+    };
+    let date = next()?;
+    let time = next()?;
+    let pid: u32 = next()?.parse().ok()?;
+    let tid: u32 = next()?.parse().ok()?;
+    let priority = next()?;
+    if !matches!(priority, "V" | "D" | "I" | "W" | "E" | "F" | "S") {
         return None;
     }
-
-    let tag_with_colon = it.next()?;
-    let tag = tag_with_colon.trim_end_matches(':');
-    let message = it.collect::<Vec<&str>>().join(" ");
+    let (tag, message) = rest
+        .split_once(": ")
+        .or_else(|| rest.strip_suffix(':').map(|tag| (tag, "")))?;
 
     Some(LogEntry {
         timestamp: format!("{date} {time}"),
         pid,
         tid,
         priority: priority.to_string(),
-        tag: tag.to_string(),
-        message,
+        tag: tag.trim().to_string(),
+        message: message.to_string(),
     })
 }
 
@@ -194,6 +203,15 @@ mod tests {
         assert_eq!(entry.priority, "W");
         assert_eq!(entry.tag, "Binder:1111_C");
         assert_eq!(entry.message, "some message");
+    }
+
+    #[test]
+    fn logcat_preserves_spaced_tags_message_whitespace_and_divider_text() {
+        let line =
+            "07-18 14:30:03.000  1111  2222 W Spaced Tag: text  with:   spaces --------- kept";
+        let entry = parse_logcat_line(line).unwrap();
+        assert_eq!(entry.tag, "Spaced Tag");
+        assert_eq!(entry.message, "text  with:   spaces --------- kept");
     }
 
     #[test]

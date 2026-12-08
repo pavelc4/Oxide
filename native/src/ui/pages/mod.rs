@@ -2,5 +2,6 @@
 pub mod apps;
 pub mod devices;
 pub mod files;
+pub mod logcat;
 pub mod process;
 pub mod shell;

@@ -70,5 +70,16 @@ Run `cargo run --locked --manifest-path native/Cargo.toml --example capture_ui
 - PASS, safety: PID 0/1 termination is rejected before ADB access; device change
   clears the selection and late results are device-scoped.
 
+## Logcat checkpoint
+
+- PASS, controls: headless clicks in both themes cover pause/resume, priority
+  filter, refresh, copy/export filtered entries, and clear. Export uses the
+  tested no-overwrite background file writer. Auto-scroll is an explicit toggle.
+- PASS, bounded/correct data: tests verify snapshot replacement, the 500-entry
+  cap, late-result rejection after clear, and preservation of tags/spacing.
+- PASS, states/honesty: no-device/loading/empty states and shared errors are
+  explicit; the page labels polling limitations and local-only clear behavior.
+- PASS, identity: same font/surface language, no fabricated production logs.
+
 Real-device install/export, file transfers, and destructive actions have not been executed.
 Headless command-emission checks do not prove hardware operation success.

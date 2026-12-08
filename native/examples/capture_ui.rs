@@ -57,13 +57,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "com.example.fixture".into(),
         "com.example.other_fixture".into(),
     ];
-    for page in [Page::Devices, Page::Apps, Page::Files, Page::Process] {
+    for page in [
+        Page::Devices,
+        Page::Apps,
+        Page::Files,
+        Page::Process,
+        Page::Logcat,
+    ] {
         for width in [640.0, 1180.0] {
             for light in [false, true] {
                 let mut fixture = AppState::default();
                 fixture.devices = state.devices.clone();
                 fixture.select(state.selected.clone());
                 fixture.packages = state.packages.clone();
+                fixture.logs = oxide_native::device::shell::logcat::parse_logcat_output(
+                    "07-18 14:30:03.000 1 2 I Fixture: explicit UI test data",
+                );
                 fixture.processes = vec![oxide_native::device::perf::monitor::ProcessItem {
                     pid: 321,
                     user: "u0_a123".into(),

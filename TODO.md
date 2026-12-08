@@ -68,7 +68,7 @@ Svelte/Tauri sources remain the reference until native parity is verified.
 - [x] Files: navigation, selection/details, transfer, create/rename/delete.
 - [x] Process: refresh/filter, details, and supported process actions.
 - [x] Shell: command execution, history, clear/copy output.
-- [ ] Logcat: refresh/pause, filters/search, clear and export.
+- [x] Logcat: refresh/pause, filters/search, clear and export.
 - [ ] Audit: opt-in operation history, filtering and explicit clearing.
 - [ ] Settings: native persistence, theme/appearance and supported preferences.
 - [ ] Flasher: reproduce the page and distinguish supported backend operations
@@ -140,5 +140,11 @@ Svelte/Tauri sources remain the reference until native parity is verified.
   memory. Process rows/details/filter/refresh and confirmed SIGTERM use the
   shared workers. Missing CPU/thread/state fields are not invented. PID 0/1
   are protected and PID/name is checked again immediately before termination.
+- Logcat port: **117 native unit tests passed**. Two-second polling reads a
+  bounded 500-entry tail while visible; snapshots replace rather than append
+  duplicate entries. Pause and local clear invalidate in-flight reads. Tests
+  cover parser spacing, bounded retention, refresh/filter/copy/export/pause and
+  clear controls. The UI explicitly distinguishes tail polling from lossless
+  recording and local clear from clearing device buffers.
 - An unchecked item is not a claim of completion. Hardware-destructive
   operations require separate explicit authorization and are not smoke tests.

@@ -18,6 +18,7 @@ pub struct AppState {
     pub files: Vec<crate::device::file::explorer::FileEntry>,
     pub files_path: Option<String>,
     pub processes: Vec<crate::device::perf::monitor::ProcessItem>,
+    pub logs: Vec<crate::device::shell::logcat::LogEntry>,
     generation: u64,
     next_id: u64,
     pending: HashMap<Kind, Stamp>,
@@ -51,6 +52,7 @@ impl AppState {
         self.files.clear();
         self.files_path = None;
         self.processes.clear();
+        self.logs.clear();
         self.error = None;
         self.message = None;
         self.pending.retain(|_, stamp| stamp.serial.is_none());
@@ -142,6 +144,16 @@ impl AppState {
                 self.files = entries;
             }
             Ok(Payload::Processes(processes)) => self.processes = processes,
+            Ok(Payload::Logs(logs)) => {
+                self.logs = logs
+                    .into_iter()
+                    .rev()
+                    .take(500)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect()
+            }
             Ok(Payload::Shell { command, output }) => {
                 self.shell_history.push_back((command, output));
                 while self.shell_history.len() > 1
@@ -310,5 +322,30 @@ mod tests {
         assert_eq!(state.files_path.as_deref(), Some("/sdcard/Download"));
         state.select(Some("b".into()));
         assert!(state.files_path.is_none());
+    }
+
+    #[test]
+    fn log_polling_replaces_tail_without_duplicate_or_unbounded_history() {
+        let mut state = state();
+        let entry = crate::device::shell::logcat::parse_logcat_line(
+            "07-18 14:30:03.000 1 2 I Fixture: message",
+        )
+        .unwrap();
+        for _ in 0..2 {
+            let (stamp, _) = state.request(Command::Logs).unwrap();
+            state.apply(Event {
+                stamp,
+                result: Ok(Payload::Logs(vec![entry.clone(); 600])),
+            });
+            assert_eq!(state.logs.len(), 500);
+        }
+        let (stamp, _) = state.request(Command::Logs).unwrap();
+        state.invalidate(Kind::Logs);
+        state.logs.clear();
+        assert!(!state.apply(Event {
+            stamp,
+            result: Ok(Payload::Logs(vec![entry]))
+        }));
+        assert!(state.logs.is_empty());
     }
 }

@@ -13,6 +13,7 @@ pub struct OxideApp {
     next_discovery: Instant,
     next_info: Instant,
     next_performance: Instant,
+    next_logs: Instant,
     active_serial: Option<String>,
     active_page: ui::Page,
 }
@@ -28,6 +29,7 @@ impl OxideApp {
             next_discovery: Instant::now(),
             next_info: Instant::now(),
             next_performance: Instant::now(),
+            next_logs: Instant::now(),
             active_serial: None,
             active_page: ui::Page::Devices,
         })
@@ -71,6 +73,7 @@ impl eframe::App for OxideApp {
             self.active_serial.clone_from(&self.state.selected);
             self.next_info = now;
             self.next_performance = now;
+            self.next_logs = now;
             self.view.apps.reset_device();
             self.view.files.reset_device();
             self.view.process.reset_device();
@@ -80,6 +83,15 @@ impl eframe::App for OxideApp {
         if self.active_page != self.view.page {
             self.active_page = self.view.page;
             self.refresh_page();
+            self.next_logs = now;
+        }
+        if self.state.selected.is_some()
+            && self.view.page == ui::Page::Logcat
+            && !self.view.logcat.paused
+            && now >= self.next_logs
+        {
+            self.dispatch(Command::Logs);
+            self.next_logs = now + Duration::from_secs(2);
         }
         if self.state.selected.is_some() && self.view.page == ui::Page::Devices {
             if now >= self.next_info {

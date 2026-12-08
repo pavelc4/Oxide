@@ -19,6 +19,7 @@ pub enum Kind {
     FileWork,
     Processes,
     ProcessWork,
+    Logs,
 }
 
 #[derive(Debug, Clone)]
@@ -60,6 +61,7 @@ pub enum Command {
         pid: u32,
         name: String,
     },
+    Logs,
 }
 
 #[derive(Debug, Clone)]
@@ -118,6 +120,7 @@ impl Command {
             Self::Pull { .. } | Self::Push { .. } => Kind::Transfer,
             Self::Processes => Kind::Processes,
             Self::TerminateProcess { .. } => Kind::ProcessWork,
+            Self::Logs => Kind::Logs,
             Self::WirelessConnect(_) | Self::WirelessDisconnect(_) | Self::WirelessTcpip(_) => {
                 Kind::Wireless
             }
@@ -160,6 +163,7 @@ pub enum Payload {
         entries: Vec<crate::device::file::explorer::FileEntry>,
     },
     Processes(Vec<monitor::ProcessItem>),
+    Logs(Vec<crate::device::shell::logcat::LogEntry>),
 }
 
 #[derive(Debug)]
@@ -247,6 +251,10 @@ impl Drop for Jobs {
 fn execute(command: Command, serial: Option<&str>) -> Result<Payload, String> {
     use crate::device::{net::wireless, state::connect_serial};
     match command {
+        Command::Logs => crate::device::shell::logcat::recent_logs(&mut connect_serial(
+            serial.ok_or("No device selected.")?,
+        ))
+        .map(Payload::Logs),
         Command::Processes => monitor::list_processes_checked(&mut connect_serial(
             serial.ok_or("No device selected.")?,
         ))
